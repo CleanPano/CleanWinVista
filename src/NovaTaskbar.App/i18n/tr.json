@@ -388,7 +388,7 @@
   "Show window": "Pencereyi göster",
   "Shown to the right of the apps in Extended mode. Click a tool widget to open its panel; right-click for more options; scroll over the volume to adjust it.": "Genişletilmiş modda uygulamaların sağında gösterilir. Panelini açmak için bir araç widget’ına tıklayın; daha fazla seçenek için sağ tıklayın; ayarlamak için ses üzerinde kaydırın.",
   "Sine": "Sinüs",
-  "Smart — hides for full screen, maximized windows, browser or File Explorer": "Akıllı — tam ekran, ekranı kaplayan pencereler, tarayıcı veya Dosya Gezgini’nde gizlenir",
+  "Smart — hides whenever an app window is in focus, shows on the desktop": "Akıllı — herhangi bir uygulama penceresi odaktayken gizlenir, masaüstünde görünür",
   "Smooth (cubic)": "Yumuşak (kübik)",
   "Snip screen": "Ekran alıntısı al",
   "Sound": "Ses",

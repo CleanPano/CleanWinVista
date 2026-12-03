@@ -388,7 +388,7 @@
   "Show window": "Mostrar janela",
   "Shown to the right of the apps in Extended mode. Click a tool widget to open its panel; right-click for more options; scroll over the volume to adjust it.": "Aparecem à direita dos apps no modo Estendido. Clique num widget de ferramenta para abrir o painel; clique direito para mais opções; role o mouse sobre o volume para ajustar.",
   "Sine": "Seno",
-  "Smart — hides for full screen, maximized windows, browser or File Explorer": "Inteligente — some com tela cheia, janela maximizada, navegador ou Explorador",
+  "Smart — hides whenever an app window is in focus, shows on the desktop": "Inteligente — some com qualquer janela de app em foco, aparece na área de trabalho",
   "Smooth (cubic)": "Suave (cúbica)",
   "Snip screen": "Recortar tela",
   "Sound": "Som",

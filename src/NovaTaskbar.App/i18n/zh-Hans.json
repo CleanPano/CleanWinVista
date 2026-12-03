@@ -388,7 +388,7 @@
   "Show window": "显示窗口",
   "Shown to the right of the apps in Extended mode. Click a tool widget to open its panel; right-click for more options; scroll over the volume to adjust it.": "在扩展模式下显示于应用右侧。点击工具小组件可打开其面板；右键查看更多选项；在音量上滚动即可调节。",
   "Sine": "正弦",
-  "Smart — hides for full screen, maximized windows, browser or File Explorer": "智能 — 全屏、窗口最大化、浏览器或文件资源管理器时隐藏",
+  "Smart — hides whenever an app window is in focus, shows on the desktop": "智能 — 任何应用窗口获得焦点时隐藏，在桌面上显示",
   "Smooth (cubic)": "平滑（三次曲线）",
   "Snip screen": "截取屏幕",
   "Sound": "声音",

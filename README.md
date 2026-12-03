@@ -39,7 +39,7 @@ Real glass, smooth magnification, minimalist widgets and 20 languages. Free and 
 - **Your apps.** You get real high-resolution icons for pinned and running apps, with indicators for open windows and the active app. Packaged (Store) apps work too.
 - **Drag and drop everything.** Reorder apps and widgets by dragging. Drop an `.exe` or `.lnk` on the dock to pin it. Every change is saved automatically.
 - **Click behavior.** Click to open an app or bring it forward. Click again to cycle through its windows or minimize it. Middle-click opens a new window.
-- **Visibility modes.** *Smart* hides the dock for full screen, maximized windows, the browser or File Explorer. *Auto-hide* and *Always visible* are also available.
+- **Visibility modes.** *Smart* hides the dock whenever an app window is in focus and brings it back on the desktop. *Auto-hide* and *Always visible* are also available.
 - **Positions.** The dock can sit at the bottom, top, left or right of the screen.
 - **Classic minimalist look.** Widgets are monochrome and match the glass. No colors fight your wallpaper.
 - **Lightweight.** It runs alongside the Windows taskbar and doesn't modify the system. It needs no admin rights and is idle at ~0% CPU.
@@ -59,7 +59,7 @@ The widgets appear to the right of your apps. Click a widget to open its panel a
 
 ## Install
 
-1. Download **`CleanWinVista-Setup-1.0.3.exe`** from the [latest release](../../releases/latest).
+1. Download **`CleanWinVista-Setup-1.0.4.exe`** from the [latest release](../../releases/latest).
 2. Run it. The installer has the same glass look as the dock and takes four steps: **Language → Options → Install → Finish**.
 3. Pick your language (it becomes the app's language), the install folder, the Start menu and desktop shortcuts, and whether the dock starts with Windows.
 4. Optionally, tick **Also install CleanPano** to install my free PC cleaner, [CleanPano](https://github.com/CleanPano/CleanPano), afterwards.
@@ -112,7 +112,7 @@ You can also double-click **`RUN.cmd`**. It builds, tests, publishes the Release
 
 ```bash
 # put the official CleanPano-Setup.exe in installer/extras/ first (optional component)
-makensis -DVERSION=1.0.3 installer/CleanWinVista.nsi   # → dist/CleanWinVista-Setup-1.0.3.exe
+makensis -DVERSION=1.0.4 installer/CleanWinVista.nsi   # → dist/CleanWinVista-Setup-1.0.4.exe
 ```
 
 ## Documentation

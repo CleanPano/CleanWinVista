@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.4 — 03/12/2026 — Modo Inteligente some com qualquer janela
+
+- **Modo Inteligente some com qualquer janela em foco**: antes só navegador, Explorador, maximizada ou tela cheia;
+  agora qualquer janela de app esconde o Dock, e ele volta quando o foco vai para a área de trabalho. Borda e clique fora continuam iguais.
+  Texto da opção atualizado nos 20 idiomas.
+
 ## 1.0.3 — 24/11/2026 — Botão de energia, idioma do teclado e calculadora sem piscar
 
 - **Novo widget "Power"** (ícone de energia no Dock): Lock, Sleep, Sign out, Restart, Shut down — para quem usa só o Dock, sem a barra do Windows.

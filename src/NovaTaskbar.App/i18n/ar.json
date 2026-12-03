@@ -388,7 +388,7 @@
   "Show window": "إظهار النافذة",
   "Shown to the right of the apps in Extended mode. Click a tool widget to open its panel; right-click for more options; scroll over the volume to adjust it.": "تظهر على يمين التطبيقات في الوضع الموسّع. انقر على أداة لفتح لوحتها؛ انقر بالزر الأيمن لمزيد من الخيارات؛ مرّر فوق مستوى الصوت لضبطه.",
   "Sine": "جيب",
-  "Smart — hides for full screen, maximized windows, browser or File Explorer": "ذكي — يختفي في ملء الشاشة أو النوافذ المكبّرة أو المتصفح أو مستكشف الملفات",
+  "Smart — hides whenever an app window is in focus, shows on the desktop": "ذكي — يختفي عند التركيز على أي نافذة تطبيق، ويظهر على سطح المكتب",
   "Smooth (cubic)": "ناعم (تكعيبي)",
   "Snip screen": "قصّ الشاشة",
   "Sound": "الصوت",

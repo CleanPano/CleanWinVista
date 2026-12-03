@@ -8,8 +8,8 @@ using NovaTaskbar.Windows.Interop;
 namespace NovaTaskbar.App.Dock;
 
 /// <summary>
-/// Auto-ocultar: no modo Inteligente o Dock desliza para fora da tela quando um navegador, o Explorador de Arquivos
-/// ou um app em tela cheia está em primeiro plano; no modo Auto-ocultar, sempre. Encostar o mouse na borda o traz de volta.
+/// Auto-ocultar: no modo Inteligente o Dock desliza para fora da tela quando qualquer janela de app está em primeiro
+/// plano e volta quando o foco vai para a área de trabalho; no modo Auto-ocultar, sempre. Encostar o mouse na borda o traz de volta.
 /// Um timer de 100 ms só existe com o recurso ligado (GetForegroundWindow + GetCursorPos — custo desprezível).
 /// </summary>
 public sealed partial class DockWindow

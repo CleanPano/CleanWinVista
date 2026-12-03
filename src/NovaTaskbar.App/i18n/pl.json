@@ -388,7 +388,7 @@
   "Show window": "Pokaż okno",
   "Shown to the right of the apps in Extended mode. Click a tool widget to open its panel; right-click for more options; scroll over the volume to adjust it.": "Wyświetlane po prawej stronie aplikacji w trybie rozszerzonym. Kliknij widżet narzędzia, aby otworzyć jego panel; prawy przycisk — więcej opcji; przewiń nad głośnością, aby ją zmienić.",
   "Sine": "Sinus",
-  "Smart — hides for full screen, maximized windows, browser or File Explorer": "Inteligentny — znika przy pełnym ekranie, zmaksymalizowanych oknach, przeglądarce lub Eksploratorze",
+  "Smart — hides whenever an app window is in focus, shows on the desktop": "Inteligentny — chowa się, gdy aktywne jest dowolne okno aplikacji, pojawia się na pulpicie",
   "Smooth (cubic)": "Płynna (sześcienna)",
   "Snip screen": "Wytnij fragment ekranu",
   "Sound": "Dźwięk",

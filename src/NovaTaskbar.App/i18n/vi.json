@@ -388,7 +388,7 @@
   "Show window": "Hiển thị cửa sổ",
   "Shown to the right of the apps in Extended mode. Click a tool widget to open its panel; right-click for more options; scroll over the volume to adjust it.": "Hiển thị bên phải các ứng dụng ở chế độ Mở rộng. Nhấp vào widget công cụ để mở bảng của nó; nhấp chuột phải để có thêm tùy chọn; cuộn trên âm lượng để điều chỉnh.",
   "Sine": "Sin",
-  "Smart — hides for full screen, maximized windows, browser or File Explorer": "Thông minh — ẩn khi toàn màn hình, cửa sổ phóng to, trình duyệt hoặc File Explorer",
+  "Smart — hides whenever an app window is in focus, shows on the desktop": "Thông minh — ẩn khi bất kỳ cửa sổ ứng dụng nào được chọn, hiện trên màn hình nền",
   "Smooth (cubic)": "Mượt (bậc ba)",
   "Snip screen": "Cắt màn hình",
   "Sound": "Âm thanh",

@@ -388,7 +388,7 @@
   "Show window": "Mostra finestra",
   "Shown to the right of the apps in Extended mode. Click a tool widget to open its panel; right-click for more options; scroll over the volume to adjust it.": "Mostrati a destra delle app in modalità Estesa. Fai clic su un widget strumento per aprirne il pannello; clic destro per altre opzioni; scorri sul volume per regolarlo.",
   "Sine": "Seno",
-  "Smart — hides for full screen, maximized windows, browser or File Explorer": "Intelligente — si nasconde a schermo intero, con finestre ingrandite, browser o Esplora file",
+  "Smart — hides whenever an app window is in focus, shows on the desktop": "Intelligente — si nasconde con qualsiasi finestra di app attiva, ricompare sul desktop",
   "Smooth (cubic)": "Morbida (cubica)",
   "Snip screen": "Ritaglia schermo",
   "Sound": "Audio",

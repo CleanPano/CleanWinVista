@@ -388,7 +388,7 @@
   "Show window": "Показать окно",
   "Shown to the right of the apps in Extended mode. Click a tool widget to open its panel; right-click for more options; scroll over the volume to adjust it.": "Отображаются справа от приложений в расширенном режиме. Нажмите на виджет-инструмент, чтобы открыть его панель; правый щелчок — другие параметры; прокрутите над громкостью, чтобы изменить её.",
   "Sine": "Синус",
-  "Smart — hides for full screen, maximized windows, browser or File Explorer": "Умный — скрывается в полноэкранном режиме, при развёрнутых окнах, в браузере или Проводнике",
+  "Smart — hides whenever an app window is in focus, shows on the desktop": "Умный — скрывается, когда активно любое окно приложения, появляется на рабочем столе",
   "Smooth (cubic)": "Плавная (кубическая)",
   "Snip screen": "Вырезать фрагмент экрана",
   "Sound": "Звук",

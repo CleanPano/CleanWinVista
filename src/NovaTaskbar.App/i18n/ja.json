@@ -388,7 +388,7 @@
   "Show window": "ウィンドウを表示",
   "Shown to the right of the apps in Extended mode. Click a tool widget to open its panel; right-click for more options; scroll over the volume to adjust it.": "拡張モードでアプリの右側に表示されます。ツール ウィジェットをクリックするとパネルが開きます。右クリックでその他のオプション、音量の上でスクロールすると調整できます。",
   "Sine": "サイン",
-  "Smart — hides for full screen, maximized windows, browser or File Explorer": "スマート — 全画面、最大化ウィンドウ、ブラウザー、エクスプローラーのときに隠れる",
+  "Smart — hides whenever an app window is in focus, shows on the desktop": "スマート — アプリのウィンドウにフォーカスがあると隠れ、デスクトップで表示",
   "Smooth (cubic)": "なめらか（3 次）",
   "Snip screen": "画面を切り取る",
   "Sound": "サウンド",

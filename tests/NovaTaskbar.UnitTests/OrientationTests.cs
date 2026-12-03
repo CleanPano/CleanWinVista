@@ -91,8 +91,8 @@ public class VisibilityRuleTests
     [InlineData("firefox.exe", "MozillaWindowClass", true)]
     [InlineData("explorer.exe", "CabinetWClass", true)]      // janela do Explorador
     [InlineData("explorer.exe", "Progman", false)]           // área de trabalho (marcada como shell abaixo)
-    [InlineData("notepad.exe", "Notepad", false)]
-    public void Smart_DodgesBrowsersAndExplorer(string exe, string cls, bool expected) =>
+    [InlineData("notepad.exe", "Notepad", true)]        // qualquer janela de app
+    public void Smart_DodgesAnyAppWindow(string exe, string cls, bool expected) =>
         Assert.Equal(expected, DockVisibilityRules.ShouldDodge(App(exe, cls, shell: cls == "Progman")));
 
     [Fact]
@@ -110,7 +110,8 @@ public class VisibilityRuleTests
         var notepad = App("notepad.exe", "Notepad");
         Assert.False(DockVisibilityRules.ShouldHide(DockVisibility.AlwaysVisible, chrome, false, false));
         Assert.True(DockVisibilityRules.ShouldHide(DockVisibility.Smart, chrome, false, false));
-        Assert.False(DockVisibilityRules.ShouldHide(DockVisibility.Smart, notepad, false, false));
+        Assert.True(DockVisibilityRules.ShouldHide(DockVisibility.Smart, notepad, false, false));
+        Assert.False(DockVisibilityRules.ShouldHide(DockVisibility.Smart, App("explorer.exe", "Progman", shell: true), false, false));
         Assert.True(DockVisibilityRules.ShouldHide(DockVisibility.AutoHide, notepad, false, false));
         Assert.False(DockVisibilityRules.ShouldHide(DockVisibility.AutoHide, notepad, pointerNear: true, busy: false));
         Assert.False(DockVisibilityRules.ShouldHide(DockVisibility.Smart, chrome, pointerNear: false, busy: true));

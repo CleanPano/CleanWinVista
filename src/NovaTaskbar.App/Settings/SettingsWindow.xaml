@@ -240,7 +240,7 @@
                         <ToggleSwitch Header="Start with Windows" IsOn="{x:Bind ViewModel.StartWithWindows, Mode=TwoWay}" />
                         <ComboBox Header="Dock visibility" SelectedIndex="{x:Bind ViewModel.VisibilityIndex, Mode=TwoWay}" MinWidth="320" Margin="0,0,0,4">
                             <ComboBoxItem Content="Always visible" />
-                            <ComboBoxItem Content="Smart — hides for full screen, maximized windows, browser or File Explorer" />
+                            <ComboBoxItem Content="Smart — hides whenever an app window is in focus, shows on the desktop" />
                             <ComboBoxItem Content="Auto-hide — always hidden" />
                         </ComboBox>
                         <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,8"

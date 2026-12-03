@@ -388,7 +388,7 @@
   "Show window": "창 표시",
   "Shown to the right of the apps in Extended mode. Click a tool widget to open its panel; right-click for more options; scroll over the volume to adjust it.": "확장 모드에서 앱 오른쪽에 표시됩니다. 도구 위젯을 클릭하면 패널이 열리고, 마우스 오른쪽 클릭으로 추가 옵션을, 볼륨 위에서 스크롤하면 조절할 수 있습니다.",
   "Sine": "사인",
-  "Smart — hides for full screen, maximized windows, browser or File Explorer": "스마트 — 전체 화면, 최대화된 창, 브라우저 또는 파일 탐색기일 때 숨김",
+  "Smart — hides whenever an app window is in focus, shows on the desktop": "스마트 — 앱 창에 포커스가 있으면 숨기고, 바탕 화면에서 표시",
   "Smooth (cubic)": "부드럽게(3차)",
   "Snip screen": "화면 캡처",
   "Sound": "소리",

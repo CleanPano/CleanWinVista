@@ -18,12 +18,11 @@ public static class DockVisibilityRules
     /// <summary>Janela do Explorador de Arquivos (não a área de trabalho nem a barra de tarefas, que também são explorer.exe).</summary>
     public const string ExplorerWindowClass = "CabinetWClass";
 
-    /// <summary>Esta janela em primeiro plano pede que o Dock saia do caminho?</summary>
-    public static bool ShouldDodge(ForegroundApp fg) =>
-        !fg.IsShell && !fg.IsOwn &&
-        (fg.IsFullscreen || fg.IsMaximized
-         || string.Equals(fg.ClassName, ExplorerWindowClass, StringComparison.Ordinal)
-         || (fg.ExeName is { } exe && Browsers.Contains(exe)));
+    /// <summary>
+    /// Esta janela em primeiro plano pede que o Dock saia do caminho? Qualquer janela de app em foco, sim;
+    /// só a área de trabalho/barra de tarefas (shell) e o próprio Dock não.
+    /// </summary>
+    public static bool ShouldDodge(ForegroundApp fg) => !fg.IsShell && !fg.IsOwn;
 
     /// <summary>
     /// O cursor pode trazer o Dock de volta? Não quando ele já está escondido e há um app em tela cheia
