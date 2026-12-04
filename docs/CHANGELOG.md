@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.5 — 03/12/2026 — Dock sempre na frente
+
+- **Dock podia ficar atrás das janelas**: outro app (um gerenciador de janelas que reordena janelas, ou um app em tela cheia) conseguia
+  deixá-lo por baixo. Agora, ao reaparecer e quando o mouse chega nele, o Dock se reafirma acima de todas as janelas (o vidro logo abaixo dos ícones),
+  sem roubar o foco.
+- `BUILD-DOCK.cmd`: compila, testa e abre o Dock com duplo clique (log em `docs\build-dock.log`).
+
 ## 1.0.4 — 03/12/2026 — Modo Inteligente some com qualquer janela
 
 - **Modo Inteligente some com qualquer janela em foco**: antes só navegador, Explorador, maximizada ou tela cheia;

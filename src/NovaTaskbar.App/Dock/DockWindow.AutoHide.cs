@@ -65,6 +65,8 @@ public sealed partial class DockWindow
             return;
         }
 
+        if (near && !_wasNear) BringToTop(); // rollover: o Dock volta para a frente de todas as janelas
+        _wasNear = near;
         if (near) _pointerLeftUtc = DateTime.MaxValue;
         else if (_pointerLeftUtc == DateTime.MaxValue) _pointerLeftUtc = now;
 
@@ -74,7 +76,18 @@ public sealed partial class DockWindow
         SetHidden(hide);
     }
 
-    private bool _mouseWasDown;
+    private bool _mouseWasDown, _wasNear;
+
+    /// <summary>
+    /// Reafirma "sempre no topo": outro app (ex.: um gerenciador de janelas que reordena janelas, ou um app em
+    /// tela cheia) pode deixar o Dock atrás das janelas. O vidro vai logo abaixo dos ícones.
+    /// </summary>
+    private void BringToTop()
+    {
+        const uint f = NativeMethods.SWP_NOMOVE | NativeMethods.SWP_NOSIZE | NativeMethods.SWP_NOACTIVATE;
+        NativeMethods.SetWindowPos(Hwnd, NativeMethods.HWND_TOPMOST, 0, 0, 0, 0, f);
+        NativeMethods.SetWindowPos(_glass.Hwnd, Hwnd, 0, 0, 0, 0, f | NativeMethods.SWP_NOOWNERZORDER);
+    }
 
     /// <summary>Um botão do mouse foi pressionado desde o último tick (inclui cliques mais curtos que os 100 ms do timer).</summary>
     private bool NewClick()
@@ -96,7 +109,7 @@ public sealed partial class DockWindow
         double target = hidden ? 1 : 0;
         if (_hide.Target == target) return;
         _hide.Target = target;
-        if (!hidden) ShowDockWindows();
+        if (!hidden) { ShowDockWindows(); BringToTop(); }
         if (_reduceMotion) _hide.Snap(target);
         EnsureRendering();
     }

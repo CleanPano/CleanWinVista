@@ -13,3 +13,4 @@ _to_delete/
 *.log
 dist/
 installer/extras/
+docs/build-dock.log
