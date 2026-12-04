@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.6 — 04/12/2026 — Instalador oferece CleanPano e MiniWin
+
+- **Instalador: CleanPano e MiniWin opcionais**: duas opções desmarcadas na tela de opções. Se marcadas, o assistente baixa o instalador
+  mais recente do GitHub Releases de cada app (HTTPS, só do repositório oficial, SHA-256 conferido) e abre o instalador próprio dele ao clicar em Concluir.
+  Aparecem sempre, mesmo com o app já instalado (serve para atualizar). Se o download falhar, a instalação do Dock segue normal e a tela final mostra o link.
+- O instalador do CleanPano não vem mais embutido no pacote (`installer\extras` deixou de ser usado). Textos novos nos 19 idiomas.
+
 ## 1.0.5 — 03/12/2026 — Dock sempre na frente
 
 - **Dock podia ficar atrás das janelas**: outro app (um gerenciador de janelas que reordena janelas, ou um app em tela cheia) conseguia

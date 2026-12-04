@@ -22,7 +22,7 @@ internal static class Installer
     private static string DesktopLink => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), ProductName + ".lnk");
     private static string DataFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NovaTaskbar");
 
-    public sealed record Options(string Folder, string Language, bool StartWithWindows, bool StartMenu, bool Desktop, bool CleanPano = false);
+    public sealed record Options(string Folder, string Language, bool StartWithWindows, bool StartMenu, bool Desktop);
 
     /// <summary>Lista dos arquivos instalados (relativos). A desinstalação apaga só o que está aqui.</summary>
     private const string ManifestName = "install-manifest.txt";
@@ -192,38 +192,108 @@ internal static class Installer
         try { Process.Start(psi); } catch (System.ComponentModel.Win32Exception) { }
     }
 
-    // ---------------------------------------------------------------- CleanPano (opcional)
+    // ---------------------------------------------------------------- outros apps do mesmo autor (opcionais)
 
-    /// <summary>SHA-256 do instalador oficial do CleanPano 1.16.1 empacotado. Arquivo diferente → opção some.</summary>
-    private const string CleanPanoSha256 = "e687d3a564673127c52db0d69b120a80768a23058dee8528d3f17d06eee01a4c";
+    /// <summary>
+    /// App do mesmo autor oferecido no assistente. Nada vem embutido: se o usuário marcar, o instalador oficial
+    /// mais recente é baixado do GitHub Releases do próprio repositório (HTTPS) e aberto com a tela dele.
+    /// </summary>
+    public sealed record Sibling(string Name, string Repo, string AssetPrefix, string Pitch, RegistryHive Hive, string UninstallKey);
 
-    private static string CleanPanoPath => Path.Combine(AppContext.BaseDirectory, ExtrasDir, "CleanPano-Setup.exe");
+    public static readonly IReadOnlyList<Sibling> Siblings =
+    [
+        new("CleanPano", "CleanPano/CleanPano", "CleanPano-Setup", "Also install CleanPano, a free PC cleaner by the same developer",
+            RegistryHive.LocalMachine, @"Software\Microsoft\Windows\CurrentVersion\Uninstall\CleanPano"),
+        new("MiniWin", "ElChefZ/MiniWin", "MiniWin-Setup", "Also install MiniWin, free tiling windows by the same developer",
+            RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Uninstall\MiniWin"),
+    ];
 
-    /// <summary>O instalador do CleanPano veio no pacote e é o oficial (hash confere)?</summary>
-    public static bool CleanPanoAvailable()
+    /// <summary>Instalador baixado e o SHA-256 dele no momento do download (conferido de novo antes de abrir).</summary>
+    public sealed record SiblingSetup(Sibling App, string Path, string Sha256);
+
+    /// <summary>Já está instalado neste PC? (some da lista de opções)</summary>
+    public static bool IsInstalled(Sibling s)
     {
         try
         {
-            if (!File.Exists(CleanPanoPath)) return false;
-            using var fs = File.OpenRead(CleanPanoPath);
-            return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(fs)).Equals(CleanPanoSha256, StringComparison.OrdinalIgnoreCase);
+            using var root = RegistryKey.OpenBaseKey(s.Hive, RegistryView.Registry64);
+            using var k = root.OpenSubKey(s.UninstallKey);
+            return k != null;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+        catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or IOException) { return false; }
+    }
+
+    private static string FileSha256(string path)
+    {
+        using var fs = File.OpenRead(path);
+        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(fs));
     }
 
     /// <summary>
-    /// Abre o assistente do CleanPano (com a tela dele e o pedido de administrador do Windows) e espera terminar.
-    /// Nunca silencioso. Confere o hash de novo logo antes de executar.
+    /// Baixa o instalador da última release do app (api.github.com → asset "{AssetPrefix}*.exe").
+    /// Só aceita link do próprio repositório e, quando o GitHub informa o SHA-256 do asset, confere. Falhou → null.
     /// </summary>
-    public static void RunCleanPanoSetup()
+    public static async Task<SiblingSetup?> DownloadSiblingAsync(Sibling s)
     {
-        if (!CleanPanoAvailable()) return;
+        string? dest = null;
         try
         {
-            using var p = Process.Start(new ProcessStartInfo(CleanPanoPath) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(CleanPanoPath)! });
+            using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
+            http.DefaultRequestHeaders.UserAgent.ParseAdd($"{ProductName}-Setup/{Version}");
+            string json = await http.GetStringAsync($"https://api.github.com/repos/{s.Repo}/releases/latest").ConfigureAwait(false);
+            if (JsonNode.Parse(json)?["assets"] is not JsonArray assets) return null;
+            foreach (var a in assets)
+            {
+                string name = a?["name"]?.GetValue<string>() ?? "";
+                string url = a?["browser_download_url"]?.GetValue<string>() ?? "";
+                if (!name.StartsWith(s.AssetPrefix, StringComparison.OrdinalIgnoreCase) || !name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) continue;
+                if (!url.StartsWith($"https://github.com/{s.Repo}/releases/download/", StringComparison.OrdinalIgnoreCase)) continue;
+                if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) continue;
+
+                string dir = Path.Combine(Path.GetTempPath(), "CleanWinVista-setup");
+                Directory.CreateDirectory(dir);
+                dest = Path.Combine(dir, name);
+                await using (var net = await http.GetStreamAsync(url).ConfigureAwait(false))
+                await using (var file = File.Create(dest))
+                    await net.CopyToAsync(file).ConfigureAwait(false);
+
+                string hash = FileSha256(dest);
+                string digest = a?["digest"]?.GetValue<string>() ?? "";
+                if (digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) && !hash.Equals(digest[7..], StringComparison.OrdinalIgnoreCase))
+                {
+                    LogStep($"Sibling {s.Name}: SHA-256 mismatch");
+                    TryDelete(dest);
+                    return null;
+                }
+                LogStep($"Sibling {s.Name}: downloaded {name}");
+                return new SiblingSetup(s, dest, hash);
+            }
+            LogStep($"Sibling {s.Name}: no installer asset in latest release");
+            return null;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException or UnauthorizedAccessException
+                                       or System.Text.Json.JsonException or InvalidOperationException or FormatException)
+        {
+            LogError("Sibling " + s.Name, ex);
+            if (dest != null) TryDelete(dest);
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Abre o assistente do outro app (com a tela dele; o Windows pede administrador se ele precisar) e espera terminar.
+    /// Nunca silencioso. Confere o hash de novo logo antes de executar.
+    /// </summary>
+    public static void RunSiblingSetup(SiblingSetup d)
+    {
+        try
+        {
+            if (!File.Exists(d.Path) || !FileSha256(d.Path).Equals(d.Sha256, StringComparison.OrdinalIgnoreCase)) return;
+            using var p = Process.Start(new ProcessStartInfo(d.Path) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(d.Path)! });
             p?.WaitForExit();
         }
-        catch (System.ComponentModel.Win32Exception) { } // UAC recusado ou cancelado
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException) { } // UAC recusado ou cancelado
+        finally { TryDelete(d.Path); }
     }
 
     /// <summary>Log do instalador: %TEMP%\CleanWinVista-setup.log (o app ainda não tem logger nesse modo).</summary>

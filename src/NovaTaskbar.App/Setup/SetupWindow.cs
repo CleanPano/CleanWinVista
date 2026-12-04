@@ -38,8 +38,11 @@ internal sealed class SetupWindow : Window
     private string _language = L.SystemDefault();
     private string _folder = Installer.InstalledFolder() ?? Installer.DefaultFolder;
     private bool _startWithWindows = true, _startMenu = true, _desktop, _launch = true, _removeData;
-    private bool _cleanPano;
-    private readonly bool _cleanPanoAvailable = Installer.CleanPanoAvailable();
+    // outros apps do mesmo autor (opcionais, desmarcados): aparecem sempre; se já estiver instalado, serve para atualizar
+    private readonly List<Installer.Sibling> _siblings = Installer.Siblings.ToList();
+    private readonly HashSet<Installer.Sibling> _wanted = [];
+    private readonly List<Installer.SiblingSetup> _siblingSetups = [];
+    private readonly List<Installer.Sibling> _siblingFailed = [];
 
     public static void Run(bool uninstall)
     {
@@ -233,17 +236,16 @@ internal sealed class SetupWindow : Window
         var desk = Check(L.T("Create a desktop shortcut"), _desktop, v => _desktop = v);
         var checks = new StackPanel { Spacing = 0 };
         checks.Children.Add(start); checks.Children.Add(menu); checks.Children.Add(desk);
-        if (_cleanPanoAvailable)
+        // Opcionais e desmarcados: os outros apps do mesmo autor. Baixados do GitHub; cada um abre o instalador próprio.
+        foreach (var s in _siblings)
         {
-            // Opcional e desmarcado: o outro app do mesmo autor. Abre o instalador próprio dele (com o pedido de administrador do Windows).
-            var cp = Check("", _cleanPano, v => _cleanPano = v);
-            var label = new StackPanel { Spacing = 1 };
-            label.Children.Add(new TextBlock { Text = L.T("Also install CleanPano, a free PC cleaner by the same developer"), TextWrapping = TextWrapping.Wrap });
-            label.Children.Add(new TextBlock { Text = L.T("Its own installer opens after this one; Windows will ask for administrator permission."), FontSize = 12, Opacity = 0.6, TextWrapping = TextWrapping.Wrap });
-            cp.Content = label;
-            checks.Children.Add(cp);
+            var cb = Check("", _wanted.Contains(s), v => { if (v) _wanted.Add(s); else _wanted.Remove(s); });
+            cb.Content = new TextBlock { Text = L.T(s.Pitch), TextWrapping = TextWrapping.Wrap };
+            checks.Children.Add(cb);
         }
         p.Children.Add(checks);
+        if (_siblings.Count > 0)
+            p.Children.Add(new TextBlock { Text = L.T("Downloaded from GitHub. Each one opens its own installer after this one."), FontSize = 12, Opacity = 0.6, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(28, 0, 0, 0) });
         var error = new TextBlock { Foreground = Res("SystemFillColorCriticalBrush"), FontSize = 12, TextWrapping = TextWrapping.Wrap };
         p.Children.Add(error);
 
@@ -304,7 +306,7 @@ internal sealed class SetupWindow : Window
         Render();
         Installer.LogStep("InstallAsync: page rendered");
         var progress = new Progress<(double Fraction, string File)>(x => { SetProgress(x.Fraction); if (_file != null) _file.Text = x.File; });
-        var opts = new Installer.Options(_folder, _language, _startWithWindows, _startMenu, _desktop, _cleanPano && _cleanPanoAvailable);
+        var opts = new Installer.Options(_folder, _language, _startWithWindows, _startMenu, _desktop);
         string? error = null;
         try { await Task.Run(() => Installer.Install(opts, progress)); }
         catch (Exception ex)
@@ -320,6 +322,16 @@ internal sealed class SetupWindow : Window
             _page.Children.Add(new TextBlock { Text = L.T("Installation failed:") + " " + error, Foreground = Res("SystemFillColorCriticalBrush"), VerticalAlignment = VerticalAlignment.Bottom, TextWrapping = TextWrapping.Wrap });
             return;
         }
+        // Outros apps marcados: baixa agora (com a barra na tela); os instaladores abrem ao clicar em Concluir.
+        _siblingSetups.Clear();
+        _siblingFailed.Clear();
+        foreach (var s in _siblings.Where(_wanted.Contains))
+        {
+            await Task.Delay(50); // deixa o último aviso de progresso da cópia passar
+            if (_file != null) _file.Text = L.F("Downloading {0}…", s.Name);
+            var setup = await Installer.DownloadSiblingAsync(s);
+            if (setup != null) _siblingSetups.Add(setup); else _siblingFailed.Add(s);
+        }
         Installer.LogStep("InstallAsync: done");
         _step = Step.Done;
         Render();
@@ -331,9 +343,10 @@ internal sealed class SetupWindow : Window
     {
         var p = Page(L.T("CleanWinVista is ready"), L.T("The Dock was installed. You can change everything later by right-clicking the Dock → Settings."));
         p.Children.Add(Check(L.T("Open CleanWinVista now"), _launch, v => _launch = v));
-        bool cleanPano = _cleanPano && _cleanPanoAvailable;
-        if (cleanPano)
-            p.Children.Add(new TextBlock { Text = L.T("The CleanPano installer opens when you click Finish."), FontSize = 12, Opacity = 0.6, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) });
+        if (_siblingSetups.Count > 0)
+            p.Children.Add(new TextBlock { Text = L.T("The installers of the other apps you chose open when you click Finish."), FontSize = 12, Opacity = 0.6, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) });
+        foreach (var s in _siblingFailed)
+            p.Children.Add(new TextBlock { Text = L.F("Could not download {0}. You can get it at {1}", s.Name, "github.com/" + s.Repo), FontSize = 12, Opacity = 0.6, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) });
         AddButton(L.T("Finish"), async () =>
         {
             if (_launch)
@@ -341,11 +354,12 @@ internal sealed class SetupWindow : Window
                 try { Process.Start(new ProcessStartInfo(Path.Combine(_folder, Installer.ExeName)) { UseShellExecute = true, WorkingDirectory = _folder }); }
                 catch (System.ComponentModel.Win32Exception) { }
             }
-            if (cleanPano)
+            if (_siblingSetups.Count > 0)
             {
-                // O instalador do CleanPano roda da pasta temporária do pacote: esperamos ele terminar antes de sair.
+                // Um instalador por vez, cada um com a tela dele; esperamos terminar antes de sair.
                 AppWindow.Hide();
-                await Task.Run(Installer.RunCleanPanoSetup);
+                foreach (var setup in _siblingSetups.ToList())
+                    await Task.Run(() => Installer.RunSiblingSetup(setup));
             }
             Close();
         }, accent: true);
