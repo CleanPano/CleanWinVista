@@ -14,3 +14,9 @@ _to_delete/
 dist/
 installer/extras/
 docs/build-dock.log
+
+# diagnóstico local
+DIAG-DOCK.cmd
+scripts/diag-zorder.ps1
+scripts/diag-rollover.ps1
+docs/diag/

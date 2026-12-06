@@ -59,6 +59,11 @@ public sealed class ForegroundWindow
         var mi = new NativeMethods.MONITORINFO { cbSize = System.Runtime.InteropServices.Marshal.SizeOf<NativeMethods.MONITORINFO>() };
         if (!NativeMethods.GetMonitorInfo(mon, ref mi)) return false;
         var m = mi.rcMonitor;
-        return r.Left <= m.Left && r.Top <= m.Top && r.Right >= m.Right && r.Bottom >= m.Bottom;
+        if (!(r.Left <= m.Left && r.Top <= m.Top && r.Right >= m.Right && r.Bottom >= m.Bottom)) return false;
+        // Janela comum (com barra de título ou borda de redimensionar) que só ocupa o monitor inteiro — por exemplo,
+        // a única janela de um gerenciador de tiling como o MiniWin — não é tela cheia: vídeo, jogo e F11 tiram essas molduras.
+        long style = NativeMethods.GetWindowLongPtr(h, NativeMethods.GWL_STYLE).ToInt64();
+        const long WS_CAPTION = 0x00C00000, WS_THICKFRAME = 0x00040000;
+        return (style & WS_CAPTION) != WS_CAPTION && (style & WS_THICKFRAME) == 0;
     }
 }
