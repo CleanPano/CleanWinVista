@@ -10,7 +10,7 @@ namespace NovaTaskbar.App.Dock;
 /// <summary>
 /// Auto-ocultar: no modo Inteligente o Dock desliza para fora da tela quando qualquer janela de app está em primeiro
 /// plano e volta quando o foco vai para a área de trabalho; no modo Auto-ocultar, sempre. Encostar o mouse na borda o traz de volta.
-/// Um timer de 100 ms só existe com o recurso ligado (GetForegroundWindow + GetCursorPos — custo desprezível).
+/// Um timer de 100 ms (GetForegroundWindow + GetCursorPos — custo desprezível) também reafirma o Dock na frente das janelas no rollover.
 /// </summary>
 public sealed partial class DockWindow
 {
@@ -27,12 +27,8 @@ public sealed partial class DockWindow
 
     private void ApplyVisibilityMode(DockSettings s)
     {
-        if (s.Behavior.Visibility == DockVisibility.AlwaysVisible)
-        {
-            _visibilityTimer?.Stop();
-            SetHidden(false);
-            return;
-        }
+        // O timer roda em todos os modos: mesmo em "Sempre visível" ele garante que o Dock volte para a frente no rollover.
+        if (s.Behavior.Visibility == DockVisibility.AlwaysVisible) SetHidden(false);
         if (_visibilityTimer is null)
         {
             _visibilityTimer = DispatcherQueue.CreateTimer();
@@ -65,7 +61,9 @@ public sealed partial class DockWindow
             return;
         }
 
-        if (near && !_wasNear) BringToTop(); // rollover: o Dock volta para a frente de todas as janelas
+        // Rollover: o Dock volta para a frente de todas as janelas — ao entrar e enquanto o cursor estiver nele,
+        // sempre que outra janela (inclusive outra "sempre no topo") passar por cima.
+        if (near && _hide.Target < 0.5 && (!_wasNear || (!_menuOpen && CoveredByOtherWindow()))) BringToTop();
         _wasNear = near;
         if (near) _pointerLeftUtc = DateTime.MaxValue;
         else if (_pointerLeftUtc == DateTime.MaxValue) _pointerLeftUtc = now;
@@ -87,6 +85,32 @@ public sealed partial class DockWindow
         const uint f = NativeMethods.SWP_NOMOVE | NativeMethods.SWP_NOSIZE | NativeMethods.SWP_NOACTIVATE;
         NativeMethods.SetWindowPos(Hwnd, NativeMethods.HWND_TOPMOST, 0, 0, 0, 0, f);
         NativeMethods.SetWindowPos(_glass.Hwnd, Hwnd, 0, 0, 0, 0, f | NativeMethods.SWP_NOOWNERZORDER);
+    }
+
+    /// <summary>
+    /// Há alguma janela visível de outro processo acima do Dock na ordem Z, sobrepondo a pílula?
+    /// Ignora janelas camufladas e as transparentes ao mouse (overlays), para não disputar o topo com elas.
+    /// </summary>
+    private bool CoveredByOtherWindow()
+    {
+        var pill = _lastPillWindow;
+        int l = _window.Left + _hideDx + (int)(pill.X * _scale), t = _window.Top + _hideDy + (int)(pill.Y * _scale);
+        int r = _window.Left + _hideDx + (int)(pill.Right * _scale), b = _window.Top + _hideDy + (int)(pill.Bottom * _scale);
+        uint own = (uint)Environment.ProcessId;
+        IntPtr h = Hwnd;
+        for (int i = 0; i < 128; i++)
+        {
+            h = NativeMethods.GetWindow(h, 3 /* GW_HWNDPREV */);
+            if (h == IntPtr.Zero) return false;
+            if (!NativeMethods.IsWindowVisible(h)) continue;
+            NativeMethods.GetWindowThreadProcessId(h, out uint pid);
+            if (pid == own) continue;
+            if ((NativeMethods.GetWindowLongPtr(h, NativeMethods.GWL_EXSTYLE).ToInt64() & 0x20 /* WS_EX_TRANSPARENT */) != 0) continue;
+            if (NativeMethods.DwmGetWindowAttribute(h, NativeMethods.DWMWA_CLOAKED, out int c, sizeof(int)) == 0 && c != 0) continue;
+            if (!NativeMethods.GetWindowRect(h, out var w)) continue;
+            if (w.Left < r && w.Right > l && w.Top < b && w.Bottom > t) return true;
+        }
+        return false;
     }
 
     /// <summary>Um botão do mouse foi pressionado desde o último tick (inclui cliques mais curtos que os 100 ms do timer).</summary>

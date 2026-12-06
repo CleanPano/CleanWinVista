@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.7 — 05/12/2026 — Dock na frente no rollover, em todos os modos
+
+- **Dock ainda podia ficar atrás de uma janela ao passar o mouse**: a volta para a frente só acontecia no instante em que o cursor entrava no Dock
+  e não rodava no modo "Sempre visível". Agora, em todos os modos, enquanto o cursor está no Dock ele confere se alguma janela de outro app
+  cobre a pílula e volta para o topo (junto com o vidro). Overlays transparentes ao mouse e os menus do próprio Dock são ignorados.
+
+- **Dock não voltava no rollover com o MiniWin (uma janela só ocupando a tela)**: a janela organizada pelo MiniWin cobre o monitor inteiro e o Dock
+  a tratava como app em tela cheia, então encostar o mouse na borda não o trazia de volta. Agora só conta como tela cheia a janela sem barra de título
+  nem borda de redimensionar (vídeo, jogo, F11); janela comum que apenas ocupa o monitor inteiro deixa o Dock aparecer por cima.
+
 ## 1.0.6 — 04/12/2026 — Instalador oferece CleanPano e MiniWin
 
 - **Instalador: CleanPano e MiniWin opcionais**: duas opções desmarcadas na tela de opções. Se marcadas, o assistente baixa o instalador
