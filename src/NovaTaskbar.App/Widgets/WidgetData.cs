@@ -18,6 +18,10 @@ internal sealed class WidgetData
     public AudioVolume.State Volume;
     public MediaState Media = MediaState.None;
     public ImageSource? MediaArt;
+    /// <summary>Música tocando ou pausada há pouco (ilha dinâmica).</summary>
+    public bool MediaActive;
+    /// <summary>Unidades removíveis prontas (lote F).</summary>
+    public IReadOnlyList<System.IO.DriveInfo> RemovableDrives = [];
     public IReadOnlyList<KeyboardLanguage> Keyboards = [];
     public IntPtr KeyboardCurrent;
     public IReadOnlyList<PeripheralBattery> Devices = [];

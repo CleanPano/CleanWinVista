@@ -29,7 +29,10 @@ internal sealed class GlassWindow : Window
         presenter.IsAlwaysOnTop = true;
         presenter.SetBorderAndTitleBar(false, false);
         AppWindow.SetPresenter(presenter);
-        AppWindow.IsShownInSwitchers = false;
+        // Sem a barra do Windows pronta (logon, Explorer reiniciando) isto lança "Not implemented" e derrubava o app.
+        // WS_EX_TOOLWINDOW (abaixo) já tira a janela do Alt+Tab e da barra, então a falha pode ser ignorada.
+        try { AppWindow.IsShownInSwitchers = false; }
+        catch (Exception ex) when (ex is NotImplementedException or System.Runtime.InteropServices.COMException) { }
         AppWindow.Title = "CleanWinVista Glass";
 
         NativeMethods.MakePopup(Hwnd);
@@ -54,6 +57,13 @@ internal sealed class GlassWindow : Window
     public IntPtr Hwnd { get; }
     public GlassBackdrop Backdrop { get; }
     public bool IsVisible { get; private set; }
+
+    /// <summary>Cantos retos (lote G) ou arredondados pelo DWM.</summary>
+    public void SetSquare(bool square)
+    {
+        int pref = square ? NativeMethods.DWMWCP_DONOTROUND : NativeMethods.DWMWCP_ROUND;
+        NativeMethods.DwmSetWindowAttribute(Hwnd, NativeMethods.DWMWA_WINDOW_CORNER_PREFERENCE, ref pref, sizeof(int));
+    }
 
     /// <summary>Cor da borda fina do DWM (Windows 11). null = sem borda.</summary>
     public void SetBorder(bool visible, bool dark)

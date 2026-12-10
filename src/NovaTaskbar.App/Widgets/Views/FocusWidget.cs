@@ -18,12 +18,14 @@ internal sealed class FocusWidget : WidgetView
     private Spring _pulse = new(0, 0.5, 0.35, 0.002);
     private DateTime _now;
     private readonly Action _changed;
+    private bool _wasDone;
 
     public FocusWidget(double iconSize, double width, FocusTimer timer, WidgetSettings cfg, Action changed) : base(WidgetKind.Focus, iconSize, width)
     {
         _timer = timer;
         _cfg = cfg;
         _changed = changed;
+        _wasDone = timer.Current == FocusTimer.State.Finished;
         _ring = new Ring(iconSize * 0.82, Math.Max(2.5, iconSize * 0.09));
         _text = Text(F(0.22), true);
         _text.FontFeatures();
@@ -47,7 +49,10 @@ internal sealed class FocusWidget : WidgetView
     public override void Update(WidgetData d)
     {
         _now = d.Now;
-        if (_timer.Tick(d.Now)) { _pulse.Snap(0); _pulse.Velocity = 6; _changed(); } // concluiu: pulso com leve quique
+        _timer.Tick(d.Now); // a ilha dinâmica também chama Tick: detecta o fim pela transição de estado
+        bool isDone = _timer.Current == FocusTimer.State.Finished;
+        if (isDone && !_wasDone) { _pulse.Snap(0); _pulse.Velocity = 6; _changed(); } // concluiu: pulso com leve quique
+        _wasDone = isDone;
         bool active = _timer.Current is FocusTimer.State.Running or FocusTimer.State.Paused;
         _idle.Visibility = active ? Visibility.Collapsed : Visibility.Visible;
         _text.Visibility = active ? Visibility.Visible : Visibility.Collapsed;

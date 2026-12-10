@@ -304,6 +304,61 @@ public sealed partial class SettingsViewModel : ObservableObject
         set { if (Enum.IsDefined((DockVisibility)value)) Set(s => s.Behavior.Visibility = (DockVisibility)value); }
     }
 
+    // Índices = ordem de AppClickAction / AppScrollAction.
+    public int ClickActionIndex { get => (int)S.Behavior.ClickAction; set => SetClick(value, (s, a) => s.Behavior.ClickAction = a); }
+    public int ShiftClickActionIndex { get => (int)S.Behavior.ShiftClickAction; set => SetClick(value, (s, a) => s.Behavior.ShiftClickAction = a); }
+    public int MiddleClickActionIndex { get => (int)S.Behavior.MiddleClickAction; set => SetClick(value, (s, a) => s.Behavior.MiddleClickAction = a); }
+    public int ShiftMiddleClickActionIndex { get => (int)S.Behavior.ShiftMiddleClickAction; set => SetClick(value, (s, a) => s.Behavior.ShiftMiddleClickAction = a); }
+    public double RevealDelayMs { get => S.Behavior.RevealDelayMs; set => Set(s => s.Behavior.RevealDelayMs = Math.Clamp((int)Math.Round(value), 0, 2000)); }
+    public double HideDelayMs { get => S.Behavior.HideDelayMs; set => Set(s => s.Behavior.HideDelayMs = Math.Clamp((int)Math.Round(value), 0, 5000)); }
+    public bool ShowHotkey { get => S.Behavior.ShowHotkey; set => Set(s => s.Behavior.ShowHotkey = value); }
+    public bool AppHotkeys { get => S.Behavior.AppHotkeys; set => Set(s => s.Behavior.AppHotkeys = value); }
+    public bool ReserveSpace { get => S.Behavior.ReserveSpace; set => Set(s => s.Behavior.ReserveSpace = value); }
+    public bool IsolateMonitor { get => S.Behavior.IsolateMonitor; set => Set(s => s.Behavior.IsolateMonitor = value); }
+    /// <summary>0 = principal; 1… = monitor 1… (MonitorIndex = escolha − 1).</summary>
+    public int MonitorChoice
+    {
+        get => S.Behavior.MonitorIndex + 1;
+        set { if (value >= 0) Set(s => s.Behavior.MonitorIndex = value - 1); }
+    }
+    public bool SquareCorners { get => S.Appearance.SquareCorners; set => Set(s => s.Appearance.SquareCorners = value); }
+    public bool DynamicOpacity { get => S.Appearance.DynamicOpacity; set => Set(s => s.Appearance.DynamicOpacity = value); }
+
+    public bool PreviewOnHover
+    {
+        get => S.Behavior.PreviewOnHover;
+        set => Set(s => s.Behavior.PreviewOnHover = value);
+    }
+
+    public double PreviewScale
+    {
+        get => S.Behavior.PreviewScale;
+        set { if (!double.IsNaN(value)) Set(s => s.Behavior.PreviewScale = Math.Clamp(Math.Round(value, 1), 0.5, 2.0)); }
+    }
+
+    public bool UrgentAttention
+    {
+        get => S.Behavior.UrgentAttention;
+        set => Set(s => s.Behavior.UrgentAttention = value);
+    }
+
+    public int IndicatorStyleIndex
+    {
+        get => (int)S.Behavior.IndicatorStyle;
+        set { if (Enum.IsDefined((IndicatorStyle)value)) Set(s => s.Behavior.IndicatorStyle = (IndicatorStyle)value); }
+    }
+
+    public int ScrollActionIndex
+    {
+        get => (int)S.Behavior.ScrollAction;
+        set { if (Enum.IsDefined((AppScrollAction)value)) Set(s => s.Behavior.ScrollAction = (AppScrollAction)value); }
+    }
+
+    private void SetClick(int value, Action<DockSettings, AppClickAction> apply)
+    {
+        if (Enum.IsDefined((AppClickAction)value)) Set(s => apply(s, (AppClickAction)value));
+    }
+
     public bool MinimizeIfActive
     {
         get => S.Behavior.MinimizeIfActive;

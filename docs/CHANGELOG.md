@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.0.10 — 10/12/2026 — Novidades inspiradas no Oriel e no Dash to Dock
+
+Ideias de [Oriel](https://tryoriel.app/) e do [Dash to Dock](https://github.com/ubuntu/dash-to-dock) (GPL-2.0); **nenhum código foi copiado**, tudo é implementação própria.
+
+- **Ilha dinâmica** (widget opcional): hora e data; troca sozinha para timer › foco › música; timer rápido pelo botão direito.
+- **Ações de clique configuráveis**: clique, Shift+clique, botão do meio e Shift+meio (alternar janelas, minimizar, trazer ou minimizar, nova janela, fechar o app, miniaturas, nada). Rodinha sobre o app alterna as janelas (opcional).
+- **Miniaturas ao vivo das janelas** (DWM) ao parar o mouse num app aberto; clique traz a janela; meio ou × fecha; tamanho ajustável.
+- **Estilos de indicador**: ponto, pontos/quadrados/traços (um por janela), barra segmentada, barra contínua. App pedindo atenção faz o ícone pular e o Dock aparecer.
+- **Visibilidade**: modo "Desviar de janelas", atraso para aparecer na borda e para esconder, Alt+Shift+Espaço mostra o Dock, opção de reservar espaço na tela.
+- **Monitores**: escolher o monitor do Dock; mostrar só as janelas daquele monitor.
+- **Widgets novos**: Todos os apps (grade), Lixeira, Unidades removíveis. Atalhos Alt+Shift+1…0 (opcional).
+- **Visual**: cantos retos e opacidade dinâmica (opcionais).
+- **Padrão de fábrica** atualizado para o Dock do autor (ícones 35, ampliação 1,22, widgets e ordem).
+- **Correções**: "Adicionar app" fechava a janela de seleção ao clicar nela; o Dock não abria quando a barra do Windows não estava pronta (logon/Explorer reiniciando); versão do instalador agora vem do projeto.
+
 ## 1.0.7 — 05/12/2026 — Dock na frente no rollover, em todos os modos
 
 - **Dock ainda podia ficar atrás de uma janela ao passar o mouse**: a volta para a frente só acontecia no instante em que o cursor entrava no Dock

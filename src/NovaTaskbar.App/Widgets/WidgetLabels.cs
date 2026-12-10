@@ -44,6 +44,10 @@ internal static class WidgetLabels
         WidgetKind.Calendar => L.T("iCal agenda (internet)"),
         WidgetKind.Services => L.T("Services: GitHub, Stripe… (internet)"),
         WidgetKind.Power => L.T("Power (lock, sleep, restart, shut down)"),
+        WidgetKind.Island => L.T("Dynamic island (time, music, timers)"),
+        WidgetKind.Trash => L.T("Recycle Bin"),
+        WidgetKind.Drives => L.T("Removable drives (USB)"),
+        WidgetKind.AllApps => L.T("All apps (grid)"),
         _ => kind.ToString(),
     };
 
@@ -84,6 +88,10 @@ internal static class WidgetLabels
         WidgetKind.Calendar => Glyphs.Calendar,
         WidgetKind.Services => Glyphs.Services,
         WidgetKind.Power => Glyphs.Power,
+        WidgetKind.Island => Glyphs.AnalogClock,
+        WidgetKind.Trash => "\uE74D",
+        WidgetKind.Drives => "\uE88E",
+        WidgetKind.AllApps => "\uE71D",
         _ => "",
     };
 

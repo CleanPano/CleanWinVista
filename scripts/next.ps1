@@ -14,7 +14,11 @@ dotnet list "$root\src\NovaTaskbar.App\NovaTaskbar.App.csproj" package --vulnera
 "== INSTALADOR"
 $mk = (Get-Command makensis -ErrorAction SilentlyContinue).Source
 foreach ($p in "${env:ProgramFiles(x86)}\NSIS\makensis.exe", "$env:ProgramFiles\NSIS\makensis.exe") { if (-not $mk -and (Test-Path $p)) { $mk = $p } }
-if ($mk) { & $mk /V2 /DVERSION=1.0.7 "$root\installer\CleanWinVista.nsi"; "NSIS_EXIT=$LASTEXITCODE" } else { "NSIS=nao encontrado" }
+# Versão lida do projeto (evita esquecer de trocar aqui)
+$ver = ([xml](Get-Content "$root\src\NovaTaskbar.App\NovaTaskbar.App.csproj")).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+"VERSION=$ver"
+if ($mk) { & $mk /V2 "/DVERSION=$ver" "$root\installer\CleanWinVista.nsi"; "NSIS_EXIT=$LASTEXITCODE" }
+else { "NSIS=nao encontrado - instale o NSIS (winget install NSIS.NSIS) ou peça ao Claude para gerar o instalador a partir de dist\app" }
 Get-Process NovaTaskbar -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 1
 $exe = "$PSScriptRoot\..\src\NovaTaskbar.App\bin\x64\Debug\net10.0-windows10.0.19041.0\win-x64\NovaTaskbar.exe"
 if (Test-Path $exe) { Start-Process $exe; "STARTED" }

@@ -20,3 +20,7 @@ DIAG-DOCK.cmd
 scripts/diag-zorder.ps1
 scripts/diag-rollover.ps1
 docs/diag/
+
+# Cópias locais de segurança (contêm settings.json pessoal) — nunca publicar
+_backups/
+docs/backup-*/

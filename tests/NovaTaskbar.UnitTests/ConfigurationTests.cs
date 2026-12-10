@@ -139,7 +139,7 @@ public sealed class SettingsStoreTests : IDisposable
         File.WriteAllText(FilePath, "[1,2,3]");
         var r = new SettingsStore(FilePath).Load();
         Assert.True(r.RecoveredFromCorruption);
-        Assert.Equal(40, r.Settings.Layout.IconSize);
+        Assert.Equal(new DockSettings().Layout.IconSize, r.Settings.Layout.IconSize); // padrão de fábrica
     }
 
     [Fact]

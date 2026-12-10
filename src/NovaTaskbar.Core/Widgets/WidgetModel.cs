@@ -38,6 +38,18 @@ public enum WidgetKind
     Weather, Calendar, Services,
     // ---- Energia (bloquear, suspender, sair, reiniciar, desligar) — para quem usa só o Dock, sem a barra do Windows
     Power,
+
+    // ---- Ilha dinâmica (inspirada na "pílula" do Oriel; implementação própria): mostra a hora e troca sozinha
+    // para o que está acontecendo — timer, foco, música.
+    Island,
+
+    // ---- Lote F (ideias do Dash to Dock; implementação própria)
+    /// <summary>Lixeira: abre; menu esvazia; ícone cheio/vazio.</summary>
+    Trash,
+    /// <summary>Unidades removíveis (pendrives, cartões): abrir e "remover com segurança". Aparece quando há alguma.</summary>
+    Drives,
+    /// <summary>Todos os apps (grade do menu Iniciar com busca).</summary>
+    AllApps,
 }
 
 /// <summary>Forma de exibir uma métrica (CPU/RAM/rede). Inspirado nos tipos de visualização do Stat Space; desenho próprio.</summary>
@@ -91,7 +103,7 @@ public sealed class WidgetSettings
     public bool ClockSeconds { get; set; }
     public int FocusMinutes { get; set; } = 25;
     /// <summary>Widgets que usam a internet (clima, agenda iCal, cotações, serviços). Desligado por padrão.</summary>
-    public bool AllowNetwork { get; set; }
+    public bool AllowNetwork { get; set; } = true; // 10/12/2026: o dono quis o padrão igual ao Dock dele (clima ligado)
 
     /// <summary>
     /// Padrão de fábrica = o Dock do dono do app (22/11/2026, atualizado em 24/11/2026): ordem, ligados e estilos. Tipos fora da lista
@@ -99,19 +111,21 @@ public sealed class WidgetSettings
     /// </summary>
     private static readonly (WidgetKind Kind, bool On, WidgetStyle Style)[] Factory =
     [
-        (WidgetKind.Media, true, WidgetStyle.Ring), (WidgetKind.System, true, WidgetStyle.Text), (WidgetKind.Network, true, WidgetStyle.Text),
-        (WidgetKind.Clipboard, true, WidgetStyle.Ring), (WidgetKind.Battery, true, WidgetStyle.Ring), (WidgetKind.Calculator, true, WidgetStyle.Ring),
-        (WidgetKind.Photos, true, WidgetStyle.Ring), (WidgetKind.Downloads, true, WidgetStyle.Ring), (WidgetKind.Devices, true, WidgetStyle.Ring),
-        (WidgetKind.Focus, true, WidgetStyle.Ring), (WidgetKind.Screenshot, false, WidgetStyle.Ring), (WidgetKind.ColorPicker, false, WidgetStyle.Ring),
-        (WidgetKind.Emoji, false, WidgetStyle.Ring), (WidgetKind.Converter, false, WidgetStyle.Ring), (WidgetKind.Volume, true, WidgetStyle.Ring),
-        (WidgetKind.Stopwatch, false, WidgetStyle.Ring), (WidgetKind.Timer, false, WidgetStyle.Ring), (WidgetKind.Notes, true, WidgetStyle.Ring),
+        // 10/12/2026: cópia exata dos widgets do Dock do dono (ordem, ligados e estilos).
+        (WidgetKind.Media, true, WidgetStyle.Ring), (WidgetKind.AllApps, true, WidgetStyle.Ring), (WidgetKind.System, true, WidgetStyle.Text),
+        (WidgetKind.Network, true, WidgetStyle.Bars), (WidgetKind.Battery, true, WidgetStyle.Ring), (WidgetKind.Clipboard, true, WidgetStyle.Ring),
+        (WidgetKind.Calculator, true, WidgetStyle.Ring), (WidgetKind.Photos, true, WidgetStyle.Ring), (WidgetKind.Devices, true, WidgetStyle.Ring),
+        (WidgetKind.Downloads, true, WidgetStyle.Ring), (WidgetKind.Screenshot, false, WidgetStyle.Ring), (WidgetKind.ColorPicker, false, WidgetStyle.Ring),
+        (WidgetKind.Emoji, false, WidgetStyle.Ring), (WidgetKind.Converter, false, WidgetStyle.Ring), (WidgetKind.Focus, true, WidgetStyle.Ring),
+        (WidgetKind.Stopwatch, false, WidgetStyle.Ring), (WidgetKind.Timer, false, WidgetStyle.Ring), (WidgetKind.Volume, true, WidgetStyle.Ring),
         (WidgetKind.Todos, false, WidgetStyle.Ring), (WidgetKind.Water, false, WidgetStyle.Ring), (WidgetKind.Posture, false, WidgetStyle.Ring),
-        (WidgetKind.Progress, false, WidgetStyle.Ring), (WidgetKind.Keyboard, true, WidgetStyle.Ring), (WidgetKind.WorldClock, false, WidgetStyle.Ring),
-        (WidgetKind.Weather, true, WidgetStyle.Ring), (WidgetKind.FileShelf, false, WidgetStyle.Ring), (WidgetKind.Bookmarks, false, WidgetStyle.Ring),
-        (WidgetKind.Search, false, WidgetStyle.Ring), (WidgetKind.AppSwitcher, false, WidgetStyle.Ring), (WidgetKind.AnalogClock, true, WidgetStyle.Ring),
-        (WidgetKind.QuickToggles, false, WidgetStyle.Ring), (WidgetKind.VoiceMemo, false, WidgetStyle.Ring), (WidgetKind.Clock, true, WidgetStyle.Ring),
-        (WidgetKind.Calendar, false, WidgetStyle.Ring), (WidgetKind.Services, false, WidgetStyle.Ring),
-        (WidgetKind.Power, true, WidgetStyle.Ring), // 24/11/2026: botão de energia no fim, como no Dock do dono
+        (WidgetKind.Progress, false, WidgetStyle.Ring), (WidgetKind.Notes, true, WidgetStyle.Ring), (WidgetKind.WorldClock, false, WidgetStyle.Ring),
+        (WidgetKind.Keyboard, true, WidgetStyle.Ring), (WidgetKind.FileShelf, false, WidgetStyle.Ring), (WidgetKind.Bookmarks, false, WidgetStyle.Ring),
+        (WidgetKind.Search, false, WidgetStyle.Ring), (WidgetKind.Weather, true, WidgetStyle.Ring), (WidgetKind.AppSwitcher, true, WidgetStyle.Ring),
+        (WidgetKind.QuickToggles, false, WidgetStyle.Ring), (WidgetKind.VoiceMemo, false, WidgetStyle.Ring), (WidgetKind.Trash, true, WidgetStyle.Ring),
+        (WidgetKind.Calendar, false, WidgetStyle.Ring), (WidgetKind.Services, false, WidgetStyle.Ring), (WidgetKind.AnalogClock, true, WidgetStyle.Ring),
+        (WidgetKind.Island, false, WidgetStyle.Ring), (WidgetKind.Clock, true, WidgetStyle.Ring), (WidgetKind.Drives, true, WidgetStyle.Ring),
+        (WidgetKind.Power, true, WidgetStyle.Ring),
     ];
 
     /// <summary>Ligados para quem instala do zero (padrão de fábrica). Os demais ficam disponíveis em Configurações.</summary>
@@ -127,7 +141,7 @@ public sealed class WidgetSettings
     /// Widgets contextuais só aparecem quando há algo a mostrar: música tocando, bateria (notebook),
     /// 2+ idiomas de teclado, periféricos com bateria.
     /// </summary>
-    public static bool IsContextual(WidgetKind kind) => kind is WidgetKind.Media or WidgetKind.Battery or WidgetKind.Keyboard or WidgetKind.Devices;
+    public static bool IsContextual(WidgetKind kind) => kind is WidgetKind.Media or WidgetKind.Battery or WidgetKind.Keyboard or WidgetKind.Devices or WidgetKind.Drives;
 
     public static List<WidgetConfig> DefaultItems()
     {
@@ -195,8 +209,41 @@ public sealed class WidgetSettings
         WidgetKind.Weather => 1.7,
         WidgetKind.Calendar => 2.8,
         WidgetKind.Services => 1.9,
+        WidgetKind.Island => 3.6,
         _ => 1,
     };
+}
+
+/// <summary>O que a ilha dinâmica está mostrando.</summary>
+public enum IslandMode { Clock, Media, Focus, Timer }
+
+/// <summary>Regras puras da ilha dinâmica (testáveis).</summary>
+public static class IslandRules
+{
+    /// <summary>Quanto tempo o aviso "terminou" (timer/foco) fica na ilha antes de voltar ao normal.</summary>
+    public static readonly TimeSpan DoneHold = TimeSpan.FromSeconds(10);
+    /// <summary>Música pausada continua na ilha por este tempo (dá para retomar pelo Dock).</summary>
+    public static readonly TimeSpan PauseGrace = TimeSpan.FromSeconds(8);
+
+    /// <summary>Prioridade: timer &gt; foco &gt; música &gt; hora (o mais urgente primeiro).</summary>
+    public static IslandMode Pick(bool timerActive, bool focusActive, bool mediaActive) =>
+        timerActive ? IslandMode.Timer : focusActive ? IslandMode.Focus : mediaActive ? IslandMode.Media : IslandMode.Clock;
+
+    /// <summary>Contagem (timer/foco) conta como ativa enquanto corre ou até <see cref="DoneHold"/> depois de terminar.</summary>
+    public static bool CountdownActive(bool running, DateTime? doneAt, DateTime now) =>
+        running || (doneAt is { } d && now - d < DoneHold);
+
+    /// <summary>Música aparece tocando ou até <see cref="PauseGrace"/> depois de pausar.</summary>
+    public static bool MediaActive(bool hasSession, bool playing, DateTime lastPlayingUtc, DateTime nowUtc) =>
+        hasSession && (playing || nowUtc - lastPlayingUtc < PauseGrace);
+
+    /// <summary>"mm:ss" ou "h:mm:ss" (sem frações; arredonda para cima para não mostrar 00:00 antes do fim).</summary>
+    public static string Countdown(TimeSpan left)
+    {
+        if (left < TimeSpan.Zero) left = TimeSpan.Zero;
+        long s = (long)Math.Ceiling(left.TotalSeconds);
+        return s >= 3600 ? $"{s / 3600}:{s % 3600 / 60:00}:{s % 60:00}" : $"{s / 60:00}:{s % 60:00}";
+    }
 }
 
 /// <summary>Uso de CPU a partir de GetSystemTimes (o tempo de kernel inclui o ocioso).</summary>

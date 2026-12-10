@@ -134,6 +134,8 @@
                                 Visibility="{x:Bind ViewModel.IsTint, Mode=OneWay}"
                                 Value="{x:Bind ViewModel.CornerRadius, Mode=TwoWay}" />
                         <ToggleSwitch Header="Border" IsOn="{x:Bind ViewModel.BorderVisible, Mode=TwoWay}" />
+                        <ToggleSwitch Header="Square corners" IsOn="{x:Bind ViewModel.SquareCorners, Mode=TwoWay}" />
+                        <ToggleSwitch Header="More opaque when a window touches the Dock" IsOn="{x:Bind ViewModel.DynamicOpacity, Mode=TwoWay}" />
                     </StackPanel>
                 </Border>
 
@@ -242,12 +244,91 @@
                             <ComboBoxItem Content="Always visible" />
                             <ComboBoxItem Content="Smart — hides whenever an app window is in focus, shows on the desktop" />
                             <ComboBoxItem Content="Auto-hide — always hidden" />
+                            <ComboBoxItem Content="Dodge windows — hides only when a window touches the Dock" />
                         </ComboBox>
                         <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,8"
                                    Text="When hidden, the Dock comes back when you move the mouse to the screen edge where it sits." />
                         <ToggleSwitch Header="Show open apps that are not pinned" IsOn="{x:Bind ViewModel.ShowRunningApps, Mode=TwoWay}" />
                         <ToggleSwitch Header="Indicator under open apps" IsOn="{x:Bind ViewModel.ShowIndicators, Mode=TwoWay}" />
+                        <ToggleSwitch Header="App asking for attention: bounce its icon and show the Dock" IsOn="{x:Bind ViewModel.UrgentAttention, Mode=TwoWay}" />
+                        <ComboBox Header="Indicator style" SelectedIndex="{x:Bind ViewModel.IndicatorStyleIndex, Mode=TwoWay}" MinWidth="320" Margin="0,0,0,8">
+                            <ComboBoxItem Content="Dot (stretches on the active app)" />
+                            <ComboBoxItem Content="Dots — one per window" />
+                            <ComboBoxItem Content="Squares — one per window" />
+                            <ComboBoxItem Content="Dashes — one per window" />
+                            <ComboBoxItem Content="Segmented bar" />
+                            <ComboBoxItem Content="Solid bar" />
+                        </ComboBox>
                         <ToggleSwitch Header="Clicking the active app minimizes its window" IsOn="{x:Bind ViewModel.MinimizeIfActive, Mode=TwoWay}" />
+                        <TextBlock Text="Showing and hiding" Style="{StaticResource Section}" Margin="0,12,0,0" />
+                        <Slider Header="Delay before showing at the screen edge (ms)" Minimum="0" Maximum="1000" StepFrequency="50" Value="{x:Bind ViewModel.RevealDelayMs, Mode=TwoWay}" />
+                        <Slider Header="Delay before hiding (ms)" Minimum="0" Maximum="3000" StepFrequency="100" Value="{x:Bind ViewModel.HideDelayMs, Mode=TwoWay}" />
+                        <ToggleSwitch Header="Alt+Shift+Space shows the Dock" IsOn="{x:Bind ViewModel.ShowHotkey, Mode=TwoWay}" />
+                        <ToggleSwitch Header="Alt+Shift+1…0 open the 1st…10th app" IsOn="{x:Bind ViewModel.AppHotkeys, Mode=TwoWay}" />
+                        <ToggleSwitch Header="Reserve screen space (maximized windows don't cover the Dock)" IsOn="{x:Bind ViewModel.ReserveSpace, Mode=TwoWay}" />
+                        <TextBlock Style="{StaticResource Hint}" Text="Reserving space works with “Always visible”." />
+                        <TextBlock Text="Monitors" Style="{StaticResource Section}" Margin="0,12,0,0" />
+                        <ComboBox Header="Monitor for the Dock" SelectedIndex="{x:Bind ViewModel.MonitorChoice, Mode=TwoWay}" MinWidth="320" Margin="0,0,0,4">
+                            <ComboBoxItem Content="Main monitor" />
+                            <ComboBoxItem Content="Monitor 1 (leftmost)" />
+                            <ComboBoxItem Content="Monitor 2" />
+                            <ComboBoxItem Content="Monitor 3" />
+                            <ComboBoxItem Content="Monitor 4" />
+                        </ComboBox>
+                        <ToggleSwitch Header="Show only windows on the Dock’s monitor" IsOn="{x:Bind ViewModel.IsolateMonitor, Mode=TwoWay}" />
+                        <TextBlock Text="Window previews" Style="{StaticResource Section}" Margin="0,12,0,0" />
+                        <ToggleSwitch Header="Show live previews when resting the mouse on an open app" IsOn="{x:Bind ViewModel.PreviewOnHover, Mode=TwoWay}" />
+                        <Slider Header="Preview size" Minimum="0.5" Maximum="2" StepFrequency="0.1" Value="{x:Bind ViewModel.PreviewScale, Mode=TwoWay}" Margin="0,0,0,4" />
+                        <TextBlock Style="{StaticResource Hint}" Text="Click a preview to bring that window forward; middle-click or the × closes it." />
+                        <TextBlock Text="Click and scroll actions" Style="{StaticResource Section}" Margin="0,12,0,0" />
+                        <ComboBox Header="Click" SelectedIndex="{x:Bind ViewModel.ClickActionIndex, Mode=TwoWay}" MinWidth="320" Margin="0,4,0,4">
+                            <ComboBoxItem Content="Smart — open, bring forward, cycle windows, minimize" />
+                            <ComboBoxItem Content="Cycle through windows" />
+                            <ComboBoxItem Content="Minimize" />
+                            <ComboBoxItem Content="Bring forward, or minimize if active" />
+                            <ComboBoxItem Content="Open a new window" />
+                            <ComboBoxItem Content="Close the app (all windows)" />
+                            <ComboBoxItem Content="Do nothing" />
+                            <ComboBoxItem Content="Show window previews" />
+                            <ComboBoxItem Content="Bring forward if one window, previews if several" />
+                        </ComboBox>
+                        <ComboBox Header="Shift + click" SelectedIndex="{x:Bind ViewModel.ShiftClickActionIndex, Mode=TwoWay}" MinWidth="320" Margin="0,4,0,4">
+                            <ComboBoxItem Content="Smart — open, bring forward, cycle windows, minimize" />
+                            <ComboBoxItem Content="Cycle through windows" />
+                            <ComboBoxItem Content="Minimize" />
+                            <ComboBoxItem Content="Bring forward, or minimize if active" />
+                            <ComboBoxItem Content="Open a new window" />
+                            <ComboBoxItem Content="Close the app (all windows)" />
+                            <ComboBoxItem Content="Do nothing" />
+                            <ComboBoxItem Content="Show window previews" />
+                            <ComboBoxItem Content="Bring forward if one window, previews if several" />
+                        </ComboBox>
+                        <ComboBox Header="Middle button" SelectedIndex="{x:Bind ViewModel.MiddleClickActionIndex, Mode=TwoWay}" MinWidth="320" Margin="0,4,0,4">
+                            <ComboBoxItem Content="Smart — open, bring forward, cycle windows, minimize" />
+                            <ComboBoxItem Content="Cycle through windows" />
+                            <ComboBoxItem Content="Minimize" />
+                            <ComboBoxItem Content="Bring forward, or minimize if active" />
+                            <ComboBoxItem Content="Open a new window" />
+                            <ComboBoxItem Content="Close the app (all windows)" />
+                            <ComboBoxItem Content="Do nothing" />
+                            <ComboBoxItem Content="Show window previews" />
+                            <ComboBoxItem Content="Bring forward if one window, previews if several" />
+                        </ComboBox>
+                        <ComboBox Header="Shift + middle button" SelectedIndex="{x:Bind ViewModel.ShiftMiddleClickActionIndex, Mode=TwoWay}" MinWidth="320" Margin="0,4,0,4">
+                            <ComboBoxItem Content="Smart — open, bring forward, cycle windows, minimize" />
+                            <ComboBoxItem Content="Cycle through windows" />
+                            <ComboBoxItem Content="Minimize" />
+                            <ComboBoxItem Content="Bring forward, or minimize if active" />
+                            <ComboBoxItem Content="Open a new window" />
+                            <ComboBoxItem Content="Close the app (all windows)" />
+                            <ComboBoxItem Content="Do nothing" />
+                            <ComboBoxItem Content="Show window previews" />
+                            <ComboBoxItem Content="Bring forward if one window, previews if several" />
+                        </ComboBox>
+                        <ComboBox Header="Mouse wheel over an app" SelectedIndex="{x:Bind ViewModel.ScrollActionIndex, Mode=TwoWay}" MinWidth="320" Margin="0,4,0,4">
+                            <ComboBoxItem Content="Do nothing" />
+                            <ComboBoxItem Content="Cycle through windows" />
+                        </ComboBox>
                         <TextBlock Style="{StaticResource Hint}"
                                    Text="Click: opens the app or brings its window forward. With several windows, repeated clicks cycle through them. Middle button: new window. Drag icons to reorder; drop .exe/.lnk files from File Explorer onto the Dock to pin them." />
                     </StackPanel>
