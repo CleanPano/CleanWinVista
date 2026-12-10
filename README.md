@@ -8,7 +8,10 @@
 **A clean, macOS-style floating dock for Windows 11.**
 Real glass, smooth magnification, minimalist widgets and 20 languages. Free and private.
 
-<a href="../../releases/latest"><b>⬇ Download the installer</b></a> ·
+<a href="https://github.com/CleanPano/CleanWinVista/releases/download/v1.0.10/CleanWinVista-Setup-1.0.10.exe"><img src="https://img.shields.io/badge/%E2%AC%87%20Download%20for%20Windows-CleanWinVista%201.0.10-2ea44f?style=for-the-badge&logo=windows11&logoColor=white" alt="Download CleanWinVista 1.0.10 for Windows" height="40"></a>
+
+<sub>Free · Windows 11 (64-bit) · 64 MB · click the green button, then open the downloaded file</sub>
+
 <a href="../../releases">All versions</a> ·
 <a href="#support-the-project">Support the project</a>
 
@@ -63,7 +66,7 @@ The widgets appear to the right of your apps. Click a widget to open its panel a
 
 ## Install
 
-1. Download **`CleanWinVista-Setup-1.0.10.exe`** from the [latest release](../../releases/latest).
+1. Click the green **Download** button at the top of this page, or [download `CleanWinVista-Setup-1.0.10.exe` here](https://github.com/CleanPano/CleanWinVista/releases/download/v1.0.10/CleanWinVista-Setup-1.0.10.exe).
 2. Run it. The installer has the same glass look as the dock and takes four steps: **Language → Options → Install → Finish**.
 3. Pick your language (it becomes the app's language), the install folder, the Start menu and desktop shortcuts, and whether the dock starts with Windows.
 4. Optionally, tick **Also install CleanPano** (my free PC cleaner, [CleanPano](https://github.com/CleanPano/CleanPano)) or **Also install MiniWin** (tiling windows, [MiniWin](https://github.com/ElChefZ/MiniWin)). The latest installer is downloaded from GitHub and opens afterwards.
