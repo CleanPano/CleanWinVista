@@ -90,6 +90,7 @@ public sealed partial class DockWindow
         const uint f = NativeMethods.SWP_NOMOVE | NativeMethods.SWP_NOSIZE | NativeMethods.SWP_NOACTIVATE;
         NativeMethods.SetWindowPos(Hwnd, NativeMethods.HWND_TOPMOST, 0, 0, 0, 0, f);
         NativeMethods.SetWindowPos(_glass.Hwnd, Hwnd, 0, 0, 0, 0, f | NativeMethods.SWP_NOOWNERZORDER);
+        ForEachIslandGlass(h => NativeMethods.SetWindowPos(h, Hwnd, 0, 0, 0, 0, f | NativeMethods.SWP_NOOWNERZORDER));
     }
 
     /// <summary>
@@ -197,6 +198,7 @@ public sealed partial class DockWindow
         _windowsHidden = true;
         NativeMethods.Cloak(Hwnd, true);
         NativeMethods.Cloak(_glass.Hwnd, true);
+        ForEachIslandGlass(h => NativeMethods.Cloak(h, true));
     }
 
     private void ShowDockWindows()
@@ -205,5 +207,6 @@ public sealed partial class DockWindow
         _windowsHidden = false;
         NativeMethods.Cloak(Hwnd, false);
         NativeMethods.Cloak(_glass.Hwnd, false);
+        ForEachIslandGlass(h => NativeMethods.Cloak(h, false));
     }
 }

@@ -24,10 +24,15 @@ internal sealed class MediaWidget : WidgetView
     private readonly bool _reduceMotion;
     private MediaState _state = MediaState.None;
     private bool _eqRunning;
+    // Botões ⏮ ⏯ ⏭ (ideia do Spaces Dock): desenhados como ícones; o clique é roteado pela posição (OnClickAt).
+    private readonly bool _controls;
+    private readonly double _controlsWidth;
+    private readonly FontIcon? _prev, _play, _next;
 
-    public MediaWidget(double iconSize, double width, MediaWatcher media, bool reduceMotion) : base(WidgetKind.Media, iconSize, width)
+    public MediaWidget(double iconSize, double width, MediaWatcher media, bool reduceMotion, bool controls = false) : base(WidgetKind.Media, iconSize, width)
     {
         _media = media;
+        _controls = controls;
         _reduceMotion = reduceMotion;
         double a = iconSize * 0.84;
         _artImage = new Image { Stretch = Stretch.UniformToFill };
@@ -61,6 +66,24 @@ internal sealed class MediaWidget : WidgetView
         grid.Children.Add(_art);
         grid.Children.Add(texts);
         grid.Children.Add(_eq);
+        if (controls)
+        {
+            double b = iconSize * 0.5;
+            _controlsWidth = 3 * b + iconSize * 0.2;
+            var buttons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Width = 3 * b };
+            FontIcon MakeButton(string glyph, double size)
+            {
+                var icon = new FontIcon { Glyph = glyph, FontSize = size, Width = b, HorizontalAlignment = HorizontalAlignment.Center };
+                buttons.Children.Add(icon);
+                return icon;
+            }
+            _prev = MakeButton("\uE892", iconSize * 0.3);
+            _play = MakeButton("\uE768", iconSize * 0.36);
+            _next = MakeButton("\uE893", iconSize * 0.3);
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            Grid.SetColumn(buttons, 3);
+            grid.Children.Add(buttons);
+        }
         Root.Children.Add(grid);
         Update(new WidgetData());
     }
@@ -85,6 +108,24 @@ internal sealed class MediaWidget : WidgetView
             _artImage.Source = d.MediaArt;
         }
         SetEqualizer(_state.Playing);
+        if (_controls && _play != null)
+        {
+            _play.Glyph = _state.Playing ? "\uE769" : "\uE768";
+            _prev!.Opacity = _state.HasSession && _state.CanPrevious ? 0.9 : 0.35;
+            _next!.Opacity = _state.HasSession && _state.CanNext ? 0.9 : 0.35;
+            _play.Opacity = _state.HasSession ? 1 : 0.35;
+        }
+    }
+
+    /// <summary>Com botões: clique na zona da direita = ⏮ / ⏯ / ⏭; no resto = tocar/pausar.</summary>
+    public override void OnClickAt(double x, FrameworkElement anchor, global::Windows.Foundation.Point at)
+    {
+        if (!_controls || !_state.HasSession || x < Width - _controlsWidth) { OnClick(anchor, at); return; }
+        double b = (_controlsWidth - IconSize * 0.2) / 3;
+        int zone = Math.Clamp((int)((x - (Width - IconSize * 0.12 - 3 * b)) / b), 0, 2);
+        if (zone == 0) { if (_state.CanPrevious) _ = _media.PreviousAsync(); }
+        else if (zone == 2) { if (_state.CanNext) _ = _media.NextAsync(); }
+        else _ = _media.TogglePlayPauseAsync();
     }
 
     /// <summary>Equalizador: animação contínua no compositor (não acorda o UI thread a cada quadro).</summary>

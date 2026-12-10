@@ -48,6 +48,10 @@ internal static class WidgetLabels
         WidgetKind.Trash => L.T("Recycle Bin"),
         WidgetKind.Drives => L.T("Removable drives (USB)"),
         WidgetKind.AllApps => L.T("All apps (grid)"),
+        WidgetKind.Stats => L.T("System rings (CPU, GPU, RAM, disk)"),
+        WidgetKind.Brightness => L.T("Brightness (monitor with DDC/CI)"),
+        WidgetKind.Awake => L.T("Stay awake"),
+        WidgetKind.AiLimits => L.T("AI limits (Claude, Codex)"),
         _ => kind.ToString(),
     };
 
@@ -92,6 +96,10 @@ internal static class WidgetLabels
         WidgetKind.Trash => "\uE74D",
         WidgetKind.Drives => "\uE88E",
         WidgetKind.AllApps => "\uE71D",
+        WidgetKind.Stats => "\uE9D9",
+        WidgetKind.Brightness => "\uE706",
+        WidgetKind.Awake => Glyphs.Cup,
+        WidgetKind.AiLimits => "\uE99A",
         _ => "",
     };
 

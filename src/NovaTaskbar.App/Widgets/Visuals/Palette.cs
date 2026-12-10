@@ -27,6 +27,17 @@ internal static class Palette
 
     public static Color Foreground => Theme == ElementTheme.Light ? Color.FromArgb(255, 40, 40, 40) : Color.FromArgb(255, 235, 235, 235);
 
+    /// <summary>
+    /// Cores de alarme (ideia do Spaces Dock): a única exceção ao Dock monocromático. Fixas, valem igual em qualquer tema.
+    /// 0 = tinta normal, 1 = amarelo (carga alta), 2 = vermelho (extremo).
+    /// </summary>
+    public static Color Alarm(int level) => level switch
+    {
+        2 => Color.FromArgb(255, 239, 68, 68),
+        1 => Color.FromArgb(255, 245, 190, 40),
+        _ => Ink,
+    };
+
     /// <summary>Cor do nível (monocromático: sempre a tinta do Dock).</summary>
     public static Color Level(double pct) => Ink;
 

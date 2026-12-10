@@ -81,5 +81,15 @@ internal sealed class BatteryWidget : WidgetView
         return !_level.IsSettled;
     }
 
-    public override void OnClick(FrameworkElement anchor, global::Windows.Foundation.Point at) => WidgetActions.OpenSettings("ms-settings:powersleep");
+    /// <summary>Seletor de modo de energia (ideia do Spaces Dock); sem modos no Windows, abre Energia.</summary>
+    public override void OnClick(FrameworkElement anchor, global::Windows.Foundation.Point at)
+    {
+        if (PowerModes.Current() is not { } mode) { WidgetActions.OpenSettings("ms-settings:powersleep"); return; }
+        var panel = new StackPanel { Spacing = 6, Padding = new Thickness(4), MinWidth = 260 };
+        panel.Children.Add(PowerModePicker.Build(mode));
+        var link = new HyperlinkButton { Content = L.T("Power settings"), Padding = new Thickness(0) };
+        link.Click += (_, _) => WidgetActions.OpenSettings("ms-settings:powersleep");
+        panel.Children.Add(link);
+        WidgetActions.ShowFlyout(panel, anchor, at);
+    }
 }

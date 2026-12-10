@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.0.11 — 10/12/2026 — Ilhas, anéis do sistema e selos de agentes
+
+Ideias do [Omarchy Spaces Dock](https://github.com/baranskyi/omarchy-spaces-dock) (MIT); **nenhum código foi copiado**, tudo é implementação própria.
+
+- **Ilhas**: widgets dos dois lados dos apps, em pílulas de vidro separadas por família (música, sistema, controles, IA, hora, ferramentas). Arrastar move a ilha inteira (inclusive para o outro lado); o Dock inteiro se recentraliza sozinho quando uma ilha aparece ou fecha. Opção de manter a pílula dos apps no centro. Densidade: compacta, normal ou espaçosa.
+- **Anéis do sistema**: CPU, GPU, RAM e disco; amarelo a partir de 80 % e vermelho a partir de 95 % (opcional). Clique abre o painel do sistema (gráfico de 2 min, núcleos, disco, modo de energia). Clique na bateria escolhe o modo de energia.
+- **Controles**: brilho do monitor (DDC/CI) e "Manter acordado" (tela ligada / tela pode apagar / normal).
+- **Player**: botões anterior, tocar/pausar e próxima.
+- **Limites de IA** (opcional, internet): sessão de 5 h e semana do Claude e do Codex, lidos do login local de cada CLI.
+- **Selos de agentes**: o ícone do terminal onde o Claude Code roda mostra trabalhando / esperando você / pronto (hooks instalados por botão em Configurações, com cópia de segurança).
+- **Todos os apps**: por categorias; primeiro os instalados ou usados por último; Painel de Controle e ferramentas do Windows por último.
+- **Clima**: ícones novos (Favowrite/Phosphor, MIT) com versão noturna e animação sutil.
+- **Padrão de fábrica** = Dock do autor (ícones 30, ilhas e lado de cada widget).
+- **Robustez**: um widget com erro não derruba mais o Dock (isolado e registrado no log).
+- **Segurança**: canal dos agentes restrito ao usuário atual e validado; caminho do hook filtrado; nenhum pacote novo.
+
 ## 1.0.10 — 10/12/2026 — Novidades inspiradas no Oriel e no Dash to Dock
 
 Ideias de [Oriel](https://tryoriel.app/) e do [Dash to Dock](https://github.com/ubuntu/dash-to-dock) (GPL-2.0); **nenhum código foi copiado**, tudo é implementação própria.

@@ -22,6 +22,7 @@ public sealed partial class WidgetItem : ObservableObject
     internal WidgetItem(WidgetConfig cfg, Action<WidgetKind, bool> toggle, Action<WidgetKind, WidgetStyle> setStyle)
     {
         Kind = cfg.Kind;
+        IsLeft = cfg.Side == WidgetSide.Left;
         _enabled = cfg.Enabled;
         _toggle = toggle;
         _setStyle = setStyle;
@@ -35,6 +36,9 @@ public sealed partial class WidgetItem : ObservableObject
     public string Glyph => WidgetLabels.Glyph(Kind);
     public IReadOnlyList<string> StyleNames { get; }
     public bool HasStyles => _styles.Count > 1;
+    /// <summary>Widget fica à esquerda dos apps (ilhas do Spaces Dock).</summary>
+    public bool IsLeft { get; }
+    public string SideGlyph => IsLeft ? "\uE76B" : "\uE76C";
 
     public bool Enabled
     {
@@ -194,13 +198,13 @@ public sealed partial class SettingsViewModel : ObservableObject
     public double IconSpacing
     {
         get => S.Layout.IconSpacing;
-        set => Set(s => s.Layout.IconSpacing = Math.Round(value));
+        set => Set(s => s.Layout.IconSpacing = Math.Round(value), nameof(DensityIndex));
     }
 
     public double DockPadding
     {
         get => S.Layout.Padding;
-        set => Set(s => s.Layout.Padding = Math.Round(value));
+        set => Set(s => s.Layout.Padding = Math.Round(value), nameof(DensityIndex));
     }
 
     public double ScreenMargin
@@ -431,6 +435,68 @@ public sealed partial class SettingsViewModel : ObservableObject
             (s.Widgets.Items[i], s.Widgets.Items[j]) = (s.Widgets.Items[j], s.Widgets.Items[i]);
         });
         Reload();
+    }
+
+    /// <summary>Troca o widget de lado (esquerda/direita dos apps).</summary>
+    [RelayCommand]
+    private void FlipWidgetSide(WidgetItem? item)
+    {
+        if (item is null) return;
+        Set(s =>
+        {
+            var w = s.Widgets.Items.FirstOrDefault(x => x.Kind == item.Kind);
+            if (w != null) w.Side = w.Side == WidgetSide.Left ? WidgetSide.Right : WidgetSide.Left;
+        });
+        Reload();
+    }
+
+    // ---------------- Ideias do Spaces Dock (ilhas, densidade, anéis, IA, agentes)
+    public bool Islands { get => S.Widgets.Islands; set => Set(s => s.Widgets.Islands = value); }
+    public bool CenterApps { get => S.Widgets.CenterApps; set => Set(s => s.Widgets.CenterApps = value); }
+    public bool PlayerControls { get => S.Widgets.PlayerControls; set => Set(s => s.Widgets.PlayerControls = value); }
+    public bool AlarmColors { get => S.Widgets.AlarmColors; set => Set(s => s.Widgets.AlarmColors = value); }
+    public bool StatCpu { get => S.Widgets.StatCpu; set => Set(s => s.Widgets.StatCpu = value); }
+    public bool StatGpu { get => S.Widgets.StatGpu; set => Set(s => s.Widgets.StatGpu = value); }
+    public bool StatRam { get => S.Widgets.StatRam; set => Set(s => s.Widgets.StatRam = value); }
+    public bool StatDisk { get => S.Widgets.StatDisk; set => Set(s => s.Widgets.StatDisk = value); }
+    public bool AiClaude { get => S.Widgets.AiClaude; set => Set(s => s.Widgets.AiClaude = value); }
+    public bool AiCodex { get => S.Widgets.AiCodex; set => Set(s => s.Widgets.AiCodex = value); }
+    public bool AgentBadges { get => S.Widgets.AgentBadges; set => Set(s => s.Widgets.AgentBadges = value); }
+
+    /// <summary>Compacta / Normal / Espaçosa (espaçamento + preenchimento); -1 = personalizada.</summary>
+    public int DensityIndex
+    {
+        get => DockDensity.IndexOf(S.Layout.IconSpacing, S.Layout.Padding);
+        set
+        {
+            if (value < 0 || value >= DockDensity.Presets.Length) return;
+            var p = DockDensity.Presets[value];
+            Set(s => { s.Layout.IconSpacing = p.Spacing; s.Layout.Padding = p.Padding; }, nameof(IconSpacing), nameof(DockPadding));
+        }
+    }
+
+    public string HooksStatus => NovaTaskbar.Windows.Agents.ClaudeHooks.IsInstalled()
+        ? L.T("Claude Code hooks installed.")
+        : L.T("Claude Code hooks not installed.");
+
+    private string _hooksMessage = "";
+    public string HooksMessage { get => _hooksMessage; set => SetProperty(ref _hooksMessage, value); }
+
+    [RelayCommand]
+    private void InstallHooks()
+    {
+        string exe = Environment.ProcessPath ?? "";
+        string? error = exe.Length == 0 ? "?" : NovaTaskbar.Windows.Agents.ClaudeHooks.Install(exe);
+        HooksMessage = error is null ? L.T("Done. A backup of settings.json was saved next to it.") : L.F("Could not change settings.json: {0}", error);
+        OnPropertyChanged(nameof(HooksStatus));
+    }
+
+    [RelayCommand]
+    private void RemoveHooks()
+    {
+        string? error = NovaTaskbar.Windows.Agents.ClaudeHooks.Uninstall();
+        HooksMessage = error is null ? L.T("Hooks removed. A backup of settings.json was saved next to it.") : L.F("Could not change settings.json: {0}", error);
+        OnPropertyChanged(nameof(HooksStatus));
     }
 
     [RelayCommand]

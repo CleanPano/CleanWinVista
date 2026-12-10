@@ -63,6 +63,7 @@ public sealed partial class DockWindow : Window
         public bool IsWidget => Widget is not null;
         public double Slots;               // largura em vagas (widgets); ícones = 1
         public double LastCenter;          // centro no último quadro (canônico) — ancora as miniaturas
+        public AgentBadgeView? Badge;      // selo de agente de IA (Claude Code) no canto do ícone
     }
 
     private const double BounceDuration = 0.7;     // s — duas quicadas amortecidas
@@ -161,7 +162,7 @@ public sealed partial class DockWindow : Window
         _preview = CreatePreviewWindow(); // miniaturas das janelas (lote C)
 
         _settings.Changed += (_, _) => ApplySettings();
-        _tracker.Changed += (_, _) => SyncItems(animate: true);
+        _tracker.Changed += (_, _) => { SyncItems(animate: true); TouchForegroundApp(); };
         _widgets.NeedsFrame += (_, _) => EnsureRendering();
         _widgets.ContextChanged += (_, _) => SyncItems(animate: true); // música começou/parou
         _widgets.Context.Windows = () => _tracker.Windows.Where(w => w.IsVisible && !w.IsCloaked && w.Owner == 0 && w.Title.Length > 0).ToList();
@@ -179,6 +180,7 @@ public sealed partial class DockWindow : Window
     {
         ApplySettings();
         _tracker.Start();           // primeira enumeração dispara SyncItems
+        StartAgents();              // selos de agentes de IA (pipe local, só o usuário atual)
         SnapAll();
         if (_effectiveMaterial != GlassMaterial.Tint) _glass.ShowGlass();
         NativeMethods.ShowNoActivate(Hwnd);
@@ -201,6 +203,7 @@ public sealed partial class DockWindow : Window
         RemoveAppBar();
         NativeMethods.RemoveWindowSubclass(Hwnd, _subclass, UIntPtr.Zero);
         _glass.Close();
+        CloseIslands();
         _tipGlass.Close();
         _preview.Shutdown();
         Close();
@@ -288,7 +291,7 @@ public sealed partial class DockWindow : Window
             case NativeMethods.WM_SYSCOMMAND when (wParam.ToInt64() & 0xFFF0) == NativeMethods.SC_MINIMIZE:
                 return IntPtr.Zero; // o Dock não minimiza (Win+M, "minimizar tudo", ferramentas externas)
             case NativeMethods.WM_SIZE when wParam.ToInt64() == NativeMethods.SIZE_MINIMIZED:
-                DispatcherQueue.TryEnqueue(() => { NativeMethods.ShowNoActivate(Hwnd); if (_glass.IsVisible) NativeMethods.ShowNoActivate(_glass.Hwnd); });
+                DispatcherQueue.TryEnqueue(() => { NativeMethods.ShowNoActivate(Hwnd); if (_glass.IsVisible) NativeMethods.ShowNoActivate(_glass.Hwnd); foreach (var g in _islandGlass) if (g.IsVisible) NativeMethods.ShowNoActivate(g.Hwnd); });
                 break;
             case NativeMethods.WM_NCCALCSIZE when wParam != IntPtr.Zero:
                 // Sem área não-cliente: o OverlappedPresenter recoloca WS_DLGFRAME (moldura de 3 px) que cortava a base do Dock.
@@ -337,7 +340,7 @@ public sealed partial class DockWindow : Window
     /// <summary>Dimensiona a janela para a capacidade atual de itens (só quando muda — não por quadro).</summary>
     private void EnsureLayout(bool force = false)
     {
-        int count = (int)Math.Ceiling(_items.Where(i => !i.IsSeparator).Sum(i => i.IsWidget ? i.Slots : 1));
+        int count = (int)Math.Ceiling(_items.Where(i => !i.IsSeparator).Sum(i => i.IsWidget ? i.Slots : 1) + IslandsExtraSlots());
         var s = _settings.Current;
         string sig = $"{_p}|{s.Layout.Padding}|{s.Layout.ScreenMargin}|{s.Layout.Edge}";
         bool capacityOk = _geo != null && count <= _geo.Count && count >= _geo.Count - 4;
@@ -350,6 +353,7 @@ public sealed partial class DockWindow : Window
 
         var monitor = PickMonitor(s.Behavior.MonitorIndex);
         _monitor = monitor;
+        WidgetHost.DockMonitor = monitor; // brilho do monitor onde o Dock está
         var mi = new NativeMethods.MONITORINFO { cbSize = System.Runtime.InteropServices.Marshal.SizeOf<NativeMethods.MONITORINFO>() };
         NativeMethods.GetMonitorInfo(monitor, ref mi);
         _work = mi.rcWork;
@@ -416,6 +420,7 @@ public sealed partial class DockWindow : Window
             _tipGlass.SetBorder(a.BorderVisible, _dark);
             _glass.ShowGlass();
         }
+        ApplyIslandMaterial(material, tint, tintOpacity, luminosity, s);
 
         _preview.Backdrop.Configure(material == GlassMaterial.Tint ? GlassMaterial.Acrylic : material, tint, a.TintOpacity, a.LuminosityOpacity, _dark);
         _preview.SetBorder(a.BorderVisible, _dark);
@@ -483,14 +488,8 @@ public sealed partial class DockWindow : Window
             if (i == pinnedCount && pinnedCount > 0) desired.Add(("sep", null, null));
             desired.Add((result.Entries[i].Key, result.Entries[i], null));
         }
-        // Modo Estendido: widgets à direita, depois de um separador. A chave inclui o tamanho → recria ao mudar.
-        if (s.Mode == DockMode.Extended && !IsVertical(s.Layout.Edge)) // widgets são horizontais; no Dock vertical ficam ocultos
-        {
-            var enabled = s.Widgets.Items.Where(w => w.Enabled && _widgets.IsShown(w.Kind)).ToList();
-            if (enabled.Count > 0 && desired.Count > 0) desired.Add(("sep-w", null, null));
-            string size = $"{s.Layout.IconSize}:{s.Layout.IconSpacing}:{s.Widgets.ClockSeconds}";
-            foreach (var w in enabled) desired.Add(($"w:{w.Kind}:{w.Style}:{_widgets.Variant(w.Kind)}:{size}", null, w.Kind));
-        }
+        // Modo Estendido: widgets dos dois lados (ilhas do Spaces Dock). A chave inclui o tamanho → recria ao mudar.
+        AddWidgetItems(s, desired);
 
         animate &= !_reduceMotion;
         var byKey = _items.ToDictionary(v => v.Key);
@@ -530,6 +529,7 @@ public sealed partial class DockWindow : Window
         _items.AddRange(next);
         foreach (var v in _items) UpdateIndicatorTargets(v, s, animate);
         PurgeRemoved();
+        UpdateBadges();
         _widgets.SetViews(_items.Where(v => v.Widget != null && !v.Removing).Select(v => v.Widget!));
         EnsureCapacity();
         if (_geo != null) { EnsureLayout(); EnsureRendering(); }
@@ -559,8 +559,11 @@ public sealed partial class DockWindow : Window
         }
         else if (entry is null)
         {
-            v.Line = new Border { Width = 1, CornerRadius = new CornerRadius(0.5), HorizontalAlignment = HorizontalAlignment.Center };
-            root.Children.Add(v.Line);
+            if (!IsSpacerKey(key)) // espaços entre ilhas e espaçadores de centro são invisíveis
+            {
+                v.Line = new Border { Width = 1, CornerRadius = new CornerRadius(0.5), HorizontalAlignment = HorizontalAlignment.Center };
+                root.Children.Add(v.Line);
+            }
         }
         else
         {
@@ -807,10 +810,11 @@ public sealed partial class DockWindow : Window
         {
             var v = _items[i];
             double presence = Math.Clamp(v.Presence.Value, 0, 1);
-            _specs[i] = v.IsSeparator ? DockItemSpec.Separator(DockGeometry.SeparatorWeight, presence)
+            _specs[i] = v.IsSeparator ? DockItemSpec.Separator(SpacerWeight(v), presence)
                 : v.IsWidget ? new DockItemSpec { Weight = v.Slots * presence, Magnifies = false }
                 : DockItemSpec.Icon(presence);
         }
+        BalanceSpecs(count);
         var specs = new ReadOnlySpan<DockItemSpec>(_specs, 0, count);
         double restWidth = MagnificationEngine.BaseWidth(_p, specs);
         _origin = _geo.ContentOriginFor(restWidth);
@@ -821,6 +825,7 @@ public sealed partial class DockWindow : Window
         double now = _clock.Elapsed.TotalSeconds;
         double iconTop = _geo.IconBaseline - _maxIcon;
         double indicatorV = _geo.PillTop + _geo.PillHeight - _geo.Padding / 2 - 2.5; // entre a base do ícone e a borda
+        double islandDelta = DragIslandDelta(); // ilha arrastada: os vizinhos de ilha seguem o widget pego
 
         for (int i = 0; i < count; i++)
         {
@@ -829,6 +834,7 @@ public sealed partial class DockWindow : Window
             double presence = Math.Clamp(v.Presence.Value, 0, 1);
             double center = _origin + f.Center + v.Offset.Value;
             if (ReferenceEquals(v, _dragItem) && _dragging) center = _dragX - _dragGrabOffset;
+            else if (IsIslandFollower(v)) center += islandDelta;
             v.LastCenter = center;
 
             if (v.IsSeparator)
@@ -840,7 +846,7 @@ public sealed partial class DockWindow : Window
             }
             if (v.Widget != null)
             {
-                double wlift = ReferenceEquals(v, _dragItem) && _dragging ? 6 : 0; // levantado enquanto arrasta
+                double wlift = IsDragged(v) ? 6 : 0; // levantado enquanto arrasta (a ilha inteira)
                 Place(v.Root, new RectD(center - v.Widget.Width / 2, _geo.IconBaseline - _p.BaseIconSize - wlift, v.Widget.Width, _p.BaseIconSize));
                 v.Root.Opacity = Math.Pow(presence, 1.5) * (v.Pressed ? 0.6 : 1.0);
                 continue;
@@ -887,23 +893,34 @@ public sealed partial class DockWindow : Window
         }
 
         _lastPill = _geo.PillRect(ext, _origin, restWidth);
-        var pill = _lastPillWindow = _orient.ToWindow(_lastPill);
-
-        if (_effectiveMaterial == GlassMaterial.Tint)
+        if (ComputeSegments(count))
         {
-            Canvas.SetTop(TintPill, 0);
-            Place(TintPill, _lastPill, sized: true);
+            // Modo Ilhas: uma pílula por ilha; a pílula "total" (hover, auto-ocultar) é a união.
+            _lastPill = Union(_segments);
+            _lastPillWindow = _orient.ToWindow(_lastPill);
+            PlaceSegments();
         }
         else
         {
-            var r = new NativeMethods.RECT
+            HideExtraSegments();
+            var pill = _lastPillWindow = _orient.ToWindow(_lastPill);
+
+            if (_effectiveMaterial == GlassMaterial.Tint)
             {
-                Left = _window.Left + _hideDx + (int)Math.Round(pill.X * _scale),
-                Top = _window.Top + _hideDy + (int)Math.Round(pill.Y * _scale),
-            };
-            r.Right = _window.Left + _hideDx + (int)Math.Round(pill.Right * _scale);
-            r.Bottom = _window.Top + _hideDy + (int)Math.Round(pill.Bottom * _scale);
-            _glass.Place(r, Hwnd);
+                Canvas.SetTop(TintPill, 0);
+                Place(TintPill, _lastPill, sized: true);
+            }
+            else
+            {
+                var r = new NativeMethods.RECT
+                {
+                    Left = _window.Left + _hideDx + (int)Math.Round(pill.X * _scale),
+                    Top = _window.Top + _hideDy + (int)Math.Round(pill.Y * _scale),
+                };
+                r.Right = _window.Left + _hideDx + (int)Math.Round(pill.Right * _scale);
+                r.Bottom = _window.Top + _hideDy + (int)Math.Round(pill.Bottom * _scale);
+                _glass.Place(r, Hwnd);
+            }
         }
 
         UpdateDropMarker();
@@ -1064,11 +1081,13 @@ public sealed partial class DockWindow : Window
             Left = (int)Math.Floor(pill.X * _scale), Top = (int)Math.Floor(pill.Y * _scale),
             Right = (int)Math.Ceiling(pill.Right * _scale), Bottom = (int)Math.Ceiling(pill.Bottom * _scale),
         };
+        string key = _segments.Count > 1 ? string.Join(';', _segments.Select(x => $"{x.X:0.#}:{x.Width:0.#}")) : "";
         if (!force && !_regionExpanded && r.Left == _regionApplied.Left && r.Right == _regionApplied.Right
-            && r.Top == _regionApplied.Top && r.Bottom == _regionApplied.Bottom) return;
+            && r.Top == _regionApplied.Top && r.Bottom == _regionApplied.Bottom && key == _regionKey) return;
         _regionExpanded = false;
         _regionApplied = r;
-        IntPtr rgn = NativeMethods.CreateRectRgn(r.Left, r.Top, r.Right, r.Bottom);
+        _regionKey = key;
+        IntPtr rgn = _segments.Count > 1 ? IslandRegion() : NativeMethods.CreateRectRgn(r.Left, r.Top, r.Right, r.Bottom);
         if (NativeMethods.SetWindowRgn(Hwnd, rgn, true) == 0) NativeMethods.DeleteObject(rgn); // o sistema assume a posse em caso de sucesso
     }
 
@@ -1180,7 +1199,7 @@ public sealed partial class DockWindow : Window
         var pos = Canon(pt.Position);
         if (index >= 0 && index < _items.Count && HitItem(pos.X) == index && IsInsideDock(pos))
         {
-            if (_items[index].Widget is { } w) { if (w.Clickable) { WidgetActions.PanelPlacement = MenuPlacement; w.OnClick(Root, PanelPoint(pt.Position)); } }
+            if (_items[index].Widget is { } w) { if (w.Clickable) { WidgetActions.PanelPlacement = MenuPlacement; w.OnClickAt(pos.X - (_items[index].LastCenter - w.Width / 2), Root, PanelPoint(pt.Position)); } }
             else
             {
                 var b = _settings.Current.Behavior;
@@ -1252,6 +1271,7 @@ public sealed partial class DockWindow : Window
     {
         var v = _items[index];
         if (v.Entry is null && v.Widget is null) return; // separadores não arrastam
+        _dragIsland = v.Widget != null && _islandsOn ? IslandMembers(index) : null; // modo Ilhas: arrasta a ilha inteira
         _dragging = true;
         _dragItem = v;
         v.Pressed = false;
@@ -1270,24 +1290,25 @@ public sealed partial class DockWindow : Window
     /// </summary>
     private void ReorderDuringDrag()
     {
+        if (_dragIsland != null) return; // ilha: flutua com o cursor; a nova posição é decidida ao soltar
         if (_dragItem is null) return;
         int from = _items.IndexOf(_dragItem);
         if (from < 0) return;
 
         double x = _dragX - _dragGrabOffset;
         if (_dragItem.Widget != null) { ReorderWidgetDuringDrag(from, x); return; }
-        int sep = _items.FindIndex(v => v.IsSeparator);
-        double sepX = sep >= 0 ? _origin + _frames[sep].Center : double.MaxValue;
+        var (a0, sep, aEnd) = AppRange(); // widgets podem ficar à esquerda dos apps (ilhas)
+        double sepX = sep < aEnd ? _origin + _frames[sep].Center : double.MaxValue;
         bool pinnedDrag = _dragItem.Entry!.IsPinned;
 
         int to;
         if (pinnedDrag || x < sepX)
         {
             // Posição dentro da região de fixados = quantos itens dessa região (exceto o arrastado) ficam à esquerda do cursor.
-            to = 0;
-            for (int i = 0; i < _items.Count; i++)
+            to = a0;
+            for (int i = a0; i < _items.Count; i++)
             {
-                if (sep >= 0 && i >= sep) break;
+                if (i >= sep) break;
                 if (ReferenceEquals(_items[i], _dragItem)) continue;
                 if (_origin + _frames[i].Center < x) to++;
             }
@@ -1300,18 +1321,8 @@ public sealed partial class DockWindow : Window
         MoveDragged(from, to);
     }
 
-    /// <summary>Widgets reordenam entre si, na região depois do separador dos widgets.</summary>
-    private void ReorderWidgetDuringDrag(int from, double x)
-    {
-        int first = _items.FindIndex(v => v.Key == "sep-w") + 1;
-        int to = first;
-        for (int i = first; i < _items.Count; i++)
-        {
-            if (ReferenceEquals(_items[i], _dragItem) || _items[i].Widget is null) continue;
-            if (_origin + _frames[i].Center < x) to++;
-        }
-        MoveDragged(from, to);
-    }
+    /// <summary>Widgets reordenam entre si; arrastar para o outro lado dos apps troca o lado (ilhas).</summary>
+    private void ReorderWidgetDuringDrag(int from, double x) => MoveDragged(from, WidgetDropIndex(from, x));
 
     private void MoveDragged(int from, int to)
     {
@@ -1336,6 +1347,7 @@ public sealed partial class DockWindow : Window
     private void EndDrag(bool commit)
     {
         if (!_dragging || _dragItem is null) return;
+        if (_dragIsland != null) { EndIslandDrag(commit); return; }
         var dragged = _dragItem;
         int index = _items.IndexOf(dragged);
         _dragging = false;
@@ -1356,8 +1368,8 @@ public sealed partial class DockWindow : Window
         }
         else if (commit)
         {
-            int sep = _items.FindIndex(v => v.IsSeparator);
-            bool pinNew = !dragged.Entry!.IsPinned && index >= 0 && sep >= 0 && index < sep;
+            var (a0, sep, _) = AppRange();
+            bool pinNew = !dragged.Entry!.IsPinned && index >= a0 && index < sep;
             var newPins = _items.Where(v => v.Entry != null && !v.Removing &&
                 (v.Entry.IsPinned || (pinNew && ReferenceEquals(v, dragged)))).ToList();
 
@@ -1386,9 +1398,11 @@ public sealed partial class DockWindow : Window
     private void SaveWidgetOrder()
     {
         var visible = _items.Where(v => v.Widget != null && !v.Removing).Select(v => v.Widget!.Kind).ToList();
+        var sides = WidgetSides();
         _settings.Update(s =>
         {
             var items = s.Widgets.Items;
+            foreach (var w in items) if (sides.TryGetValue(w.Kind, out var side)) w.Side = side;
             var slots = new List<int>();
             for (int i = 0; i < items.Count; i++) if (visible.Contains(items[i].Kind)) slots.Add(i);
             var byKind = items.Where(w => visible.Contains(w.Kind)).ToDictionary(w => w.Kind);
@@ -1514,6 +1528,13 @@ public sealed partial class DockWindow : Window
                 menu.Items.Add(sub);
             }
             if (menu.Items.Count > before) menu.Items.Add(new MenuFlyoutSeparator());
+            var sideNow = _settings.Current.Widgets.Items.FirstOrDefault(x => x.Kind == kind)?.Side ?? WidgetSide.Right;
+            menu.Items.Add(Item(sideNow == WidgetSide.Left ? L.T("Move to the right of the apps") : L.T("Move to the left of the apps"),
+                sideNow == WidgetSide.Left ? "\uE72A" : "\uE72B", () => _settings.Update(s =>
+            {
+                var w = s.Widgets.Items.FirstOrDefault(x => x.Kind == kind);
+                if (w != null) w.Side = w.Side == WidgetSide.Left ? WidgetSide.Right : WidgetSide.Left;
+            })));
             menu.Items.Add(Item(L.T("Hide this widget"), "\uED1A", () => _settings.Update(s =>
             {
                 var w = s.Widgets.Items.FirstOrDefault(x => x.Kind == kind);
