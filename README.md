@@ -8,7 +8,7 @@
 **A clean, macOS-style floating dock for Windows 11.**
 Real glass, smooth magnification, minimalist widgets and 20 languages. Free and private.
 
-<a href="https://github.com/CleanPano/CleanWinVista/releases/download/v1.0.10/CleanWinVista-Setup-1.0.10.exe"><img src="https://img.shields.io/badge/%E2%AC%87%20Download%20for%20Windows-CleanWinVista%201.0.10-2ea44f?style=for-the-badge&logo=windows11&logoColor=white" alt="Download CleanWinVista 1.0.10 for Windows" height="40"></a>
+<a href="https://github.com/CleanPano/CleanWinVista/releases/download/v1.0.10/CleanWinVista-Setup-1.0.10.exe"><img src="https://img.shields.io/badge/Download%20for%20Windows-CleanWinVista%201.0.10-2ea44f?style=for-the-badge" alt="Download CleanWinVista 1.0.10 for Windows" height="40"></a>
 
 <sub>Free · Windows 11 (64-bit) · 64 MB · click the green button, then open the downloaded file</sub>
 
