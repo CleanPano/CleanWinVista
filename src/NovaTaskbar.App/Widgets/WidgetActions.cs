@@ -61,6 +61,8 @@ internal static class WidgetActions
 
     /// <summary>Janela do Dock (definida pelo DockWindow). Usada para receber o teclado enquanto um painel está aberto.</summary>
     public static IntPtr HostWindow { get; set; }
+    /// <summary>Ícones de apps (para a grade "Todos os apps").</summary>
+    public static NovaTaskbar.App.Services.IconService? Icons { get; set; }
 
     /// <summary>Lado em que os painéis abrem (para longe da borda da tela). Definido pelo DockWindow antes do clique.</summary>
     public static FlyoutPlacementMode PanelPlacement { get; set; } = FlyoutPlacementMode.Top;

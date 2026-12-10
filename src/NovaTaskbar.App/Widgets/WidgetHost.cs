@@ -108,6 +108,7 @@ internal sealed class WidgetHost : IDisposable
         long t = _contextTicks++;
         if (t % BatteryCheckTicks == 0) _data.Battery = SystemMetrics.Battery();
         SampleKeyboard();
+        _data.RemovableDrives = DrivesWidget.Read(); // barato (lista de unidades); a cada 5 s
         if (t % DevicesCheckTicks == 0) _ = RefreshDevicesAsync();
         Evaluate(raise); // também expira a carência da música pausada
     }
@@ -120,7 +121,8 @@ internal sealed class WidgetHost : IDisposable
             Toggle(WidgetKind.Media, _data.Media.Playing || now - _lastPlayingUtc < PauseGrace)
             | Toggle(WidgetKind.Battery, _data.Battery.HasBattery)                 // só notebooks/tablets
             | Toggle(WidgetKind.Keyboard, _data.Keyboards.Count >= 2)
-            | Toggle(WidgetKind.Devices, _data.Devices.Count > 0);
+            | Toggle(WidgetKind.Devices, _data.Devices.Count > 0)
+            | Toggle(WidgetKind.Drives, _data.RemovableDrives.Count > 0);
         if ((changed || force) && raise) ContextChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -178,6 +180,10 @@ internal sealed class WidgetHost : IDisposable
             WidgetKind.Calendar => new CalendarWidget(iconSize, width, Context),
             WidgetKind.Services => new ServicesWidget(iconSize, width, Context),
             WidgetKind.Power => new PowerWidget(iconSize, width, Context),
+            WidgetKind.Trash => new TrashWidget(iconSize, width),
+            WidgetKind.Drives => new DrivesWidget(iconSize, width),
+            WidgetKind.AllApps => new AllAppsWidget(iconSize, width, Context),
+            WidgetKind.Island => new IslandWidget(iconSize, width, cfg, Focus, Media, reduceMotion, Context),
             _ => throw new ArgumentOutOfRangeException(nameof(kind)),
         };
         return v;
@@ -199,7 +205,7 @@ internal sealed class WidgetHost : IDisposable
         }
         if (!_timer.IsRunning) _timer.Start();
 
-        if (_views.Any(v => v.Kind == WidgetKind.Media)) StartMedia();
+        if (_views.Any(v => v.Kind is WidgetKind.Media or WidgetKind.Island)) StartMedia();
         Sample(all: true);
         Push();
     }
@@ -284,6 +290,7 @@ internal sealed class WidgetHost : IDisposable
     private void Push()
     {
         if (_views.Count == 0) return;
+        _data.MediaActive = IslandRules.MediaActive(_data.Media.HasSession, _data.Media.Playing, _lastPlayingUtc, DateTime.UtcNow);
         foreach (var v in _views) v.Update(_data);
         NeedsFrame?.Invoke(this, EventArgs.Empty);
     }

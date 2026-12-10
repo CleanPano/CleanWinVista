@@ -112,7 +112,7 @@ public class ToolsTests
         Assert.True(WidgetSettings.DefaultEnabled(WidgetKind.Notes));
         Assert.False(WidgetSettings.DefaultEnabled(WidgetKind.Todos));
         Assert.True(WidgetSettings.NeedsNetwork(WidgetKind.Weather));
-        Assert.False(new WidgetSettings().AllowNetwork);
+        Assert.True(new WidgetSettings().AllowNetwork); // 10/12/2026: padrão = Dock do dono (clima ligado)
     }
 
     [Fact]

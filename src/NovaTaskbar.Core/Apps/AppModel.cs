@@ -183,7 +183,7 @@ public static class DockItemsBuilder
     }
 }
 
-public enum ClickActionKind { None, Launch, Activate, Minimize }
+public enum ClickActionKind { None, Launch, Activate, Minimize, MinimizeAll, CloseAll, ShowPreviews }
 
 public readonly record struct ClickAction(ClickActionKind Kind, nint Window = 0);
 
@@ -208,5 +208,50 @@ public static class ClickPolicy
 
         // Várias janelas: trazer a do fundo percorre todas, uma por clique.
         return new(ClickActionKind.Activate, wins[^1].Handle);
+    }
+
+    /// <summary>Ação configurável (clique, Shift+clique, botão do meio…).</summary>
+    public static ClickAction Resolve(AppClickAction action, DockEntry entry, nint foreground, bool minimizeIfActive)
+    {
+        if (action == AppClickAction.Smart) return Decide(entry, foreground, minimizeIfActive);
+        if (action == AppClickAction.Nothing) return new(ClickActionKind.None);
+        bool canLaunch = !string.IsNullOrEmpty(entry.LaunchPath);
+        if (action == AppClickAction.NewWindow) return canLaunch ? new(ClickActionKind.Launch) : new(ClickActionKind.None);
+        if (!entry.IsRunning)
+            return action is AppClickAction.CycleWindows or AppClickAction.FocusOrMinimize or AppClickAction.Previews or AppClickAction.FocusOrPreviews && canLaunch
+                ? new(ClickActionKind.Launch) : new(ClickActionKind.None);
+        if (action == AppClickAction.FocusOrPreviews)
+            return entry.Windows.Count == 1 ? Decide(entry, foreground, minimizeIfActive) : new(ClickActionKind.ShowPreviews);
+
+        var wins = entry.Windows;
+        bool appIsForeground = wins.Any(w => w.Handle == foreground);
+        return action switch
+        {
+            AppClickAction.CycleWindows => new(ClickActionKind.Activate, appIsForeground ? Cycle(entry, foreground, +1) : wins[0].Handle),
+            AppClickAction.Minimize => new(ClickActionKind.MinimizeAll),
+            AppClickAction.FocusOrMinimize => appIsForeground ? new(ClickActionKind.MinimizeAll) : new(ClickActionKind.Activate, wins[0].Handle),
+            AppClickAction.Quit => new(ClickActionKind.CloseAll),
+            AppClickAction.Previews => new(ClickActionKind.ShowPreviews),
+            _ => new(ClickActionKind.None),
+        };
+    }
+
+    /// <summary>Rodinha sobre o app: alterna as janelas numa ordem estável (não depende da ordem Z, que muda a cada troca).</summary>
+    public static ClickAction Scroll(AppScrollAction action, DockEntry entry, nint foreground, int direction)
+    {
+        if (action != AppScrollAction.CycleWindows || !entry.IsRunning) return new(ClickActionKind.None);
+        bool appIsForeground = entry.Windows.Any(w => w.Handle == foreground);
+        return new(ClickActionKind.Activate, appIsForeground ? Cycle(entry, foreground, direction) : entry.Windows[0].Handle);
+    }
+
+    /// <summary>Próxima janela (direction &gt; 0) ou anterior, na ordem estável pelo identificador da janela.</summary>
+    public static nint Cycle(DockEntry entry, nint current, int direction)
+    {
+        var stable = entry.Windows.Select(w => w.Handle).OrderBy(h => (long)h).ToList();
+        if (stable.Count == 0) return 0;
+        int i = stable.IndexOf(current);
+        if (i < 0) return stable[0];
+        int step = direction >= 0 ? 1 : -1;
+        return stable[((i + step) % stable.Count + stable.Count) % stable.Count];
     }
 }

@@ -41,6 +41,16 @@ public static class SettingsValidator
         s.Widgets ??= new Widgets.WidgetSettings();
         issues.AddRange(s.Widgets.Sanitize());
         if (!Enum.IsDefined(s.Behavior.Visibility)) { issues.Add("visibilidade inválida → Inteligente"); s.Behavior.Visibility = DockVisibility.Smart; }
+        if (!Enum.IsDefined(s.Behavior.ClickAction)) { issues.Add("clickAction inválida"); s.Behavior.ClickAction = AppClickAction.Smart; }
+        if (!Enum.IsDefined(s.Behavior.ShiftClickAction)) { issues.Add("shiftClickAction inválida"); s.Behavior.ShiftClickAction = AppClickAction.Minimize; }
+        if (!Enum.IsDefined(s.Behavior.MiddleClickAction)) { issues.Add("middleClickAction inválida"); s.Behavior.MiddleClickAction = AppClickAction.NewWindow; }
+        if (!Enum.IsDefined(s.Behavior.ShiftMiddleClickAction)) { issues.Add("shiftMiddleClickAction inválida"); s.Behavior.ShiftMiddleClickAction = AppClickAction.Quit; }
+        if (!Enum.IsDefined(s.Behavior.IndicatorStyle)) { issues.Add("indicatorStyle inválido"); s.Behavior.IndicatorStyle = IndicatorStyle.Default; }
+        if (double.IsNaN(s.Behavior.PreviewScale) || s.Behavior.PreviewScale is < 0.5 or > 2.0) { issues.Add("previewScale fora de 0,5–2"); s.Behavior.PreviewScale = double.IsNaN(s.Behavior.PreviewScale) ? 1.0 : Math.Clamp(s.Behavior.PreviewScale, 0.5, 2.0); }
+        if (s.Behavior.RevealDelayMs is < 0 or > 2000) { issues.Add("revealDelayMs fora de 0–2000"); s.Behavior.RevealDelayMs = Math.Clamp(s.Behavior.RevealDelayMs, 0, 2000); }
+        if (s.Behavior.HideDelayMs is < 0 or > 5000) { issues.Add("hideDelayMs fora de 0–5000"); s.Behavior.HideDelayMs = Math.Clamp(s.Behavior.HideDelayMs, 0, 5000); }
+        if (s.Behavior.MonitorIndex is < -1 or > 15) { issues.Add("monitorIndex inválido → principal"); s.Behavior.MonitorIndex = -1; }
+        if (!Enum.IsDefined(s.Behavior.ScrollAction)) { issues.Add("scrollAction inválida"); s.Behavior.ScrollAction = AppScrollAction.Nothing; }
         s.PinnedApps ??= new List<PinnedApp>();
 
         if (!Enum.IsDefined(s.Mode)) { issues.Add($"mode inválido → {DockModePresets.FactoryMode}"); s.Mode = DockModePresets.FactoryMode; }

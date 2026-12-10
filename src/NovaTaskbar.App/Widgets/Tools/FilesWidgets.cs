@@ -222,7 +222,7 @@ internal sealed class SearchWidget(double iconSize, double width, WidgetContext 
     }
 
     /// <summary>Atalhos (.lnk) do menu Iniciar do usuário e de todos os usuários.</summary>
-    private static IReadOnlyList<(string, string)> StartMenuApps()
+    internal static IReadOnlyList<(string Name, string Path)> StartMenuApps()
     {
         var roots = new[]
         {

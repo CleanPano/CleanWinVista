@@ -299,13 +299,37 @@ internal sealed class TimerWidget : PanelWidget
 
     public override string Tooltip => s_end is null ? L.F("Timer · {0} min", _ctx.Store.Data.TimerMinutes) + "\n" + L.T("Click: set up and start") : L.F("Timer: {0} left", Format(Left));
 
-    public override void Update(WidgetData d)
+    // ---- Estado compartilhado (a ilha dinâmica mostra e inicia o mesmo timer).
+    internal static bool IsActive => s_end is not null;
+    internal static bool IsDone => s_end is not null && Left == TimeSpan.Zero;
+    internal static TimeSpan Remaining => Left;
+    internal static double Fraction => s_end is null || s_total.TotalSeconds <= 0 ? 0 : Left.TotalSeconds / s_total.TotalSeconds;
+
+    internal static void Start(WidgetContext ctx, int minutes)
+    {
+        minutes = Math.Clamp(minutes, 1, 600);
+        ctx.Store.Update(x => x.TimerMinutes = minutes);
+        s_total = TimeSpan.FromMinutes(minutes);
+        s_end = DateTime.Now + s_total;
+        s_rang = false;
+        ctx.Refresh();
+    }
+
+    internal static void Stop(WidgetContext ctx) { s_end = null; ctx.Refresh(); }
+
+    /// <summary>Toca o aviso uma única vez ao terminar (chamado pelo widget Timer e pela ilha).</summary>
+    internal static void Poll()
     {
         if (s_end is { } && Left == TimeSpan.Zero && !s_rang)
         {
             s_rang = true;
             ScreenTools.Chime();
         }
+    }
+
+    public override void Update(WidgetData d)
+    {
+        Poll();
         bool done = s_end is { } && Left == TimeSpan.Zero;
         SetAccent(done ? Palette.Green : null);
         SetRing(s_end is null ? null : s_total.TotalSeconds > 0 ? Left.TotalSeconds / s_total.TotalSeconds : 0, Palette.Blue);

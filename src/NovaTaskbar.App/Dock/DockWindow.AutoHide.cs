@@ -44,13 +44,15 @@ public sealed partial class DockWindow
         if (_closing || _geo is null) return;
         var fg = _foreground.Read();
         NativeMethods.GetCursorPos(out var pt);
-        bool near = PointerNearDock(pt) && DockVisibilityRules.PointerMayReveal(fg, _hide.Target >= 0.5);
+        bool near = RevealGate(PointerNearDock(pt) && DockVisibilityRules.PointerMayReveal(fg, _hide.Target >= 0.5));
+        IsolateTick();
+        DynamicOpacityTick(fg);
         var now = DateTime.UtcNow;
 
         // Dock trazido pelo mouse por cima de um app que o faria sumir (tela cheia, maximizado, navegador…):
         // um clique fora do Dock e dos seus painéis o esconde na hora, sem espera nem animação.
         bool clicked = NewClick();
-        if (clicked && _hide.Target < 0.5 && !_dragging && !_dropHover
+        if (clicked && _hide.Target < 0.5 && !_dragging && !_dropHover && !_pickerOpen
             && DockVisibilityRules.ShouldHide(_settings.Current.Behavior.Visibility, fg, false, false)
             && !NovaTaskbar.App.Widgets.OutsideClickDismiss.OverOwnWindow())
         {
@@ -63,14 +65,17 @@ public sealed partial class DockWindow
 
         // Rollover: o Dock volta para a frente de todas as janelas — ao entrar e enquanto o cursor estiver nele,
         // sempre que outra janela (inclusive outra "sempre no topo") passar por cima.
-        if (near && _hide.Target < 0.5 && (!_wasNear || (!_menuOpen && CoveredByOtherWindow()))) BringToTop();
+        if (near && _hide.Target < 0.5 && (!_wasNear || (!_menuOpen && !_pickerOpen && CoveredByOtherWindow()))) BringToTop();
         _wasNear = near;
         if (near) _pointerLeftUtc = DateTime.MaxValue;
         else if (_pointerLeftUtc == DateTime.MaxValue) _pointerLeftUtc = now;
 
-        bool busy = _menuOpen || _dragging || _dropHover;
-        bool hide = DockVisibilityRules.ShouldHide(_settings.Current.Behavior.Visibility, fg, near, busy);
-        if (hide && _hide.Target < 0.5 && now - _pointerLeftUtc < HideDelay) return; // acabou de sair do Dock: espera um pouco
+        PreviewTick(pt);
+        bool busy = _menuOpen || _dragging || _dropHover || _pickerOpen || PointerOverPreviews(pt);
+        var mode = _settings.Current.Behavior.Visibility;
+        bool hide = DockVisibilityRules.ShouldHide(mode, fg, near, busy, mode == DockVisibility.DodgeWindows && ForegroundOverlapsDock());
+        if (now < _urgentUntilUtc) hide = false; // app pedindo atenção: o Dock fica à vista por alguns segundos
+        if (hide && _hide.Target < 0.5 && now - _pointerLeftUtc < TimeSpan.FromMilliseconds(_settings.Current.Behavior.HideDelayMs)) return; // acabou de sair do Dock: espera um pouco
         SetHidden(hide);
     }
 
