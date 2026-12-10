@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using NovaTaskbar.App.Services;
@@ -18,20 +19,22 @@ namespace NovaTaskbar.App.Widgets;
 internal sealed class WeatherWidget : WidgetView
 {
     private readonly WidgetContext _ctx;
-    private readonly FontIcon _icon;
+    private readonly Viewbox _icon;
     private readonly TextBlock _temp;
+    private readonly bool _motion = new global::Windows.UI.ViewManagement.UISettings().AnimationsEnabled;
+    private string _animated = "";
     private static Forecast? s_data;
     private static DateTime s_fetched = DateTime.MinValue;
     private static string s_city = "";
     private static bool s_loading;
 
     private sealed record Day(DateTime Date, double Max, double Min, int Code);
-    private sealed record Forecast(string Place, double Temp, int Code, IReadOnlyList<Day> Days);
+    private sealed record Forecast(string Place, double Temp, int Code, IReadOnlyList<Day> Days, bool IsDay = true);
 
     public WeatherWidget(double iconSize, double width, WidgetContext ctx) : base(WidgetKind.Weather, iconSize, width)
     {
         _ctx = ctx;
-        _icon = Glyphs.Create(Glyphs.Weather, iconSize * 0.42);
+        _icon = WeatherIcons.Create(WeatherIcons.CloudSun, iconSize * 0.5);
         _temp = Text(F(0.34), true);
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = iconSize * 0.12, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         row.Children.Add(_icon);
@@ -50,12 +53,15 @@ internal sealed class WeatherWidget : WidgetView
             _ = LoadAsync(city);
         if (s_data is { } f && city == s_city)
         {
-            Glyphs.Set(_icon, GlyphFor(f.Code));
+            string icon = IconFor(f.Code, f.IsDay);
+            WeatherIcons.Set(_icon, icon);
+            Animate(icon);
             _temp.Text = $"{f.Temp:0}°";
         }
         else
         {
-            Glyphs.Set(_icon, Glyphs.Weather);
+            WeatherIcons.Set(_icon, WeatherIcons.CloudSun);
+            Animate("");
             _temp.Text = _ctx.Net.Allowed ? "—" : "off";
         }
     }
@@ -74,7 +80,7 @@ internal sealed class WeatherWidget : WidgetView
             {
                 var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
                 row.Children.Add(new TextBlock { Text = day.Date.ToString("ddd d", culture), Width = 64, Opacity = 0.7 });
-                row.Children.Add(Glyphs.Create(GlyphFor(day.Code), 16));
+                row.Children.Add(WeatherIcons.Create(IconFor(day.Code, isDay: true), 18));
                 row.Children.Add(new TextBlock { Text = $"{day.Max:0}° / {day.Min:0}°" });
                 p.Children.Add(row);
             }
@@ -106,7 +112,7 @@ internal sealed class WeatherWidget : WidgetView
             using (var doc = JsonDocument.Parse(geo))
                 if (doc.RootElement.GetProperty("results")[0].TryGetProperty("name", out var n)) place = n.GetString() ?? city;
             string url = string.Create(CultureInfo.InvariantCulture,
-                $"https://api.open-meteo.com/v1/forecast?latitude={lat.Value:0.####}&longitude={lon.Value:0.####}&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,weather_code&timezone=auto&forecast_days=4");
+                $"https://api.open-meteo.com/v1/forecast?latitude={lat.Value:0.####}&longitude={lon.Value:0.####}&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min,weather_code&timezone=auto&forecast_days=4");
             string? json = await _ctx.Net.GetStringAsync(url);
             if (json is null) return;
             var days = new List<Day>();
@@ -118,7 +124,8 @@ internal sealed class WeatherWidget : WidgetView
                     days.Add(new Day(DateTime.Parse(dates[i].GetString()!, CultureInfo.InvariantCulture),
                         daily.GetProperty("temperature_2m_max")[i].GetDouble(), daily.GetProperty("temperature_2m_min")[i].GetDouble(), daily.GetProperty("weather_code")[i].GetInt32()));
             }
-            s_data = new Forecast(place, JsonPath.Number(json, "current.temperature_2m") ?? 0, (int)(JsonPath.Number(json, "current.weather_code") ?? 0), days);
+            s_data = new Forecast(place, JsonPath.Number(json, "current.temperature_2m") ?? 0, (int)(JsonPath.Number(json, "current.weather_code") ?? 0), days,
+                (JsonPath.Number(json, "current.is_day") ?? 1) != 0);
             s_city = city;
             s_fetched = DateTime.Now;
         }
@@ -133,18 +140,94 @@ internal sealed class WeatherWidget : WidgetView
         }
     }
 
-    // Códigos WMO usados pelo Open-Meteo.
-    private static string GlyphFor(int code) => code switch
+    // Códigos WMO usados pelo Open-Meteo → ícones Favowrite (com versão noturna para céu limpo e poucas nuvens).
+    private static string IconFor(int code, bool isDay) => code switch
     {
-        0 => "",            // sol
-        1 or 2 => "",       // parcialmente nublado... (fallback abaixo se a fonte não tiver)
-        3 => "",
-        45 or 48 => "",
-        >= 51 and <= 67 or >= 80 and <= 82 => "",
-        >= 71 and <= 77 or 85 or 86 => "",
-        >= 95 => "",
-        _ => "",
+        0 => isDay ? WeatherIcons.Sun : WeatherIcons.MoonStars,
+        1 or 2 => isDay ? WeatherIcons.CloudSun : WeatherIcons.CloudMoon,
+        3 => WeatherIcons.Cloud,
+        45 or 48 => WeatherIcons.CloudFog,
+        >= 51 and <= 67 or >= 80 and <= 82 => WeatherIcons.CloudRain,
+        >= 71 and <= 77 or 85 or 86 => WeatherIcons.CloudSnow,
+        >= 95 and <= 99 => WeatherIcons.CloudLightning,
+        _ => WeatherIcons.Cloud,
     };
+
+    /// <summary>
+    /// Animação sutil e contínua com Storyboard do XAML (RenderTransform/Opacity rodam no compositor, sem acordar o
+    /// UI thread): sol gira devagar, nuvens e lua flutuam, chuva/neve descem, raio pisca, neblina esmaece.
+    /// Desligada com "Efeitos de animação" do Windows desligado.
+    /// </summary>
+    private Microsoft.UI.Xaml.Media.Animation.Storyboard? _story;
+
+    private void Animate(string icon)
+    {
+        if (icon == _animated) return;
+        _animated = icon;
+        try { AnimateCore(icon); }
+        catch (Exception ex) { _ctx.Log.LogWarning(ex, "Clima: animação do ícone recusada"); }
+    }
+
+    private void AnimateCore(string icon)
+    {
+        _story?.Stop();
+        _story = null;
+        double size = _icon.Width;
+        var rotate = new Microsoft.UI.Xaml.Media.RotateTransform { CenterX = size / 2, CenterY = size / 2 };
+        var move = new Microsoft.UI.Xaml.Media.TranslateTransform();
+        var group = new Microsoft.UI.Xaml.Media.TransformGroup();
+        group.Children.Add(rotate);
+        group.Children.Add(move);
+        _icon.RenderTransform = group;
+        _icon.Opacity = 1;
+        if (!_motion) { _ctx.Log.LogInformation("Clima: animação desligada (Efeitos de animação do Windows desligados)"); return; }
+        if (icon.Length == 0) return;
+
+        var story = new Microsoft.UI.Xaml.Media.Animation.Storyboard();
+        var ease = new Microsoft.UI.Xaml.Media.Animation.SineEase { EasingMode = Microsoft.UI.Xaml.Media.Animation.EasingMode.EaseInOut };
+        void Add(DependencyObject target, string property, double from, double to, double seconds, bool autoReverse, double begin = 0)
+        {
+            var a = new Microsoft.UI.Xaml.Media.Animation.DoubleAnimation
+            {
+                From = from, To = to, Duration = TimeSpan.FromSeconds(seconds), AutoReverse = autoReverse,
+                BeginTime = TimeSpan.FromSeconds(begin), EnableDependentAnimation = false,
+                EasingFunction = autoReverse ? ease : null,
+                RepeatBehavior = Microsoft.UI.Xaml.Media.Animation.RepeatBehavior.Forever, // cada eixo no seu ritmo
+            };
+            Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTarget(a, target);
+            Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTargetProperty(a, property);
+            story.Children.Add(a);
+        }
+
+        if (ReferenceEquals(icon, WeatherIcons.Sun))
+            Add(rotate, "Angle", 0, 360, 12, autoReverse: false);
+        else if (ReferenceEquals(icon, WeatherIcons.CloudLightning))
+        {
+            // Raio: pisca duas vezes a cada ~3 s.
+            var flash = new Microsoft.UI.Xaml.Media.Animation.DoubleAnimationUsingKeyFrames { RepeatBehavior = Microsoft.UI.Xaml.Media.Animation.RepeatBehavior.Forever };
+            foreach (var (t, v) in new[] { (0.0, 1.0), (2.6, 1.0), (2.72, 0.3), (2.84, 1.0), (2.96, 0.4), (3.2, 1.0) })
+                flash.KeyFrames.Add(new Microsoft.UI.Xaml.Media.Animation.LinearDoubleKeyFrame { KeyTime = TimeSpan.FromSeconds(t), Value = v });
+            Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTarget(flash, _icon);
+            Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTargetProperty(flash, "Opacity");
+            story.Children.Add(flash);
+        }
+        else if (ReferenceEquals(icon, WeatherIcons.CloudFog))
+            Add(_icon, "Opacity", 1, 0.3, 1.6, autoReverse: true);
+        else
+        {
+            bool falling = ReferenceEquals(icon, WeatherIcons.CloudRain) || ReferenceEquals(icon, WeatherIcons.CloudSnow);
+            // Ícone de ~15 px: 1 px não se vê. Movimento de 3–4 px, ainda sutil ao lado do texto.
+            double amp = Math.Max(falling ? 4 : 3, size * (falling ? 0.25 : 0.2));
+            if (falling) Add(move, "Y", -amp / 2, amp / 2, 0.7, autoReverse: true);
+            else
+            {
+                Add(move, "Y", -amp / 2, amp / 2, 1.6, autoReverse: true);
+                Add(move, "X", -amp / 2, amp / 2, 2.6, autoReverse: true); // nuvem também deriva de lado
+            }
+        }
+        story.Begin();
+        _story = story;
+    }
 
     private static string Describe(int code) => code switch
     {

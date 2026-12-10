@@ -30,6 +30,10 @@ public partial class App : Application
 
     public App()
     {
+        // Hook dos agentes de IA (Claude Code): "NovaTaskbar.exe agent <estado>" só avisa o Dock pelo pipe local e sai,
+        // sem abrir janela nem disputar a instância única.
+        var cli = Environment.GetCommandLineArgs();
+        if (cli.Length > 2 && cli[1] == "agent") Environment.Exit(NovaTaskbar.Windows.Agents.AgentCli.Run(cli));
         InitializeComponent();
         UnhandledException += (_, e) =>
         {
@@ -109,7 +113,14 @@ public partial class App : Application
             {
                 if (s.PinnedApps.Count == 0) s.PinnedApps.AddRange(DefaultApps.Discover());
                 s.DefaultsSeeded = true;
+                s.SpacesDockSeeded = true; // instalação nova já vem com o padrão de fábrica (Dock do dono, com ilhas)
             });
+            settings.SaveNow();
+        }
+        // Ideias do Spaces Dock (10/12/2026): liga uma vez os widgets novos (ilhas, anéis, brilho, acordado, IA).
+        if (!settings.Current.SpacesDockSeeded)
+        {
+            settings.Update(s => { s.Widgets.SeedSpacesDock(); s.SpacesDockSeeded = true; });
             settings.SaveNow();
         }
 

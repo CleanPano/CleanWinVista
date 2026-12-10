@@ -40,6 +40,12 @@ public static partial class NativeMethods
     [DllImport("gdi32.dll", SetLastError = true)]
     public static extern IntPtr CreateRectRgn(int left, int top, int right, int bottom);
 
+    public const int RGN_OR = 2;
+
+    /// <summary>Combina regiões (modo Ilhas: uma região com várias pílulas).</summary>
+    [DllImport("gdi32.dll")]
+    public static extern int CombineRgn(IntPtr dest, IntPtr src1, IntPtr src2, int mode);
+
     [DllImport("gdi32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool DeleteObject(IntPtr hObject);

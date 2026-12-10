@@ -51,7 +51,7 @@ public sealed class AppearanceSettings
 public sealed class LayoutSettings
 {
     public DockEdge Edge { get; set; } = DockEdge.Bottom;
-    public double IconSize { get; set; } = 35;
+    public double IconSize { get; set; } = 30; // 10/12/2026: padrão = Dock do dono
     public double IconSpacing { get; set; } = 2;
     public double Padding { get; set; } = 7;
     public double ScreenMargin { get; set; } = 23;
@@ -238,6 +238,9 @@ public sealed class DockSettings
     /// <summary>Verdadeiro depois que os apps padrão foram oferecidos uma vez (não recria se o usuário remover todos).</summary>
     public bool DefaultsSeeded { get; set; }
 
+    /// <summary>Verdadeiro depois que os widgets das ideias do Spaces Dock foram ligados uma vez (10/12/2026).</summary>
+    public bool SpacesDockSeeded { get; set; }
+
     public MagnificationParameters ToMagnificationParameters() => new(
         BaseIconSize: Layout.IconSize,
         Spacing: Layout.IconSpacing,
@@ -274,7 +277,7 @@ public static class DockModePresets
                 s.Appearance.CornerRadius = 10; s.Appearance.TintOpacity = 0.45;
                 break;
             case DockMode.Extended: // padrão de fábrica = Dock do dono do app (atualizado em 10/12/2026)
-                s.Layout.IconSize = 35; s.Layout.IconSpacing = 2; s.Layout.Padding = 7; s.Layout.ScreenMargin = 23;
+                s.Layout.IconSize = 30; s.Layout.IconSpacing = 2; s.Layout.Padding = 7; s.Layout.ScreenMargin = 23;
                 s.Magnification.MaxScale = 1.22; s.Magnification.Radius = 170; s.Magnification.AnimationDurationMs = 30;
                 s.Magnification.HoverSmoothingMs = 25; s.Magnification.NeighborInfluence = 0.2;
                 s.Appearance.CornerRadius = 12; s.Appearance.TintOpacity = 0.6;

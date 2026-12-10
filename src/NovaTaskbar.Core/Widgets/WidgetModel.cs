@@ -50,6 +50,16 @@ public enum WidgetKind
     Drives,
     /// <summary>Todos os apps (grade do menu Iniciar com busca).</summary>
     AllApps,
+
+    // ---- Ideias do Spaces Dock (github.com/baranskyi/omarchy-spaces-dock, MIT; implementação própria)
+    /// <summary>Anéis de sistema com ícone no meio (CPU, GPU, RAM, disco) e cores de alarme; clique abre o painel do sistema.</summary>
+    Stats,
+    /// <summary>Brilho do monitor do Dock (DDC/CI em monitor externo, WMI no notebook).</summary>
+    Brightness,
+    /// <summary>Manter acordado: tela ligada / tela pode apagar / normal.</summary>
+    Awake,
+    /// <summary>Limites de assinatura do Claude e do Codex (sessão de 5 h por fora, semana por dentro).</summary>
+    AiLimits,
 }
 
 /// <summary>Forma de exibir uma métrica (CPU/RAM/rede). Inspirado nos tipos de visualização do Stat Space; desenho próprio.</summary>
@@ -93,6 +103,8 @@ public sealed class WidgetConfig
     public WidgetKind Kind { get; set; }
     public bool Enabled { get; set; } = true;
     public WidgetStyle Style { get; set; } = WidgetStyle.Ring;
+    /// <summary>Lado dos apps em que o widget fica (arrastar para o outro lado troca).</summary>
+    public WidgetSide Side { get; set; } = WidgetSide.Right;
 }
 
 /// <summary>Widgets aparecem no modo Estendido, à direita dos apps, na ordem desta lista.</summary>
@@ -105,27 +117,59 @@ public sealed class WidgetSettings
     /// <summary>Widgets que usam a internet (clima, agenda iCal, cotações, serviços). Desligado por padrão.</summary>
     public bool AllowNetwork { get; set; } = true; // 10/12/2026: o dono quis o padrão igual ao Dock dele (clima ligado)
 
+    // ---- Ideias do Spaces Dock (10/12/2026)
+    /// <summary>Widgets em pílulas separadas por família (player, sistema, controles, IA…), apps sempre no centro.</summary>
+    public bool Islands { get; set; } = true;
+    /// <summary>
+    /// false (padrão, escolha do dono 10/12/2026) = o Dock inteiro (todas as ilhas) fica no centro da tela;
+    /// true = a pílula dos apps fica sempre no centro, como no Spaces Dock.
+    /// </summary>
+    public bool CenterApps { get; set; }
+    /// <summary>Botões ⏮ ⏯ ⏭ no player.</summary>
+    public bool PlayerControls { get; set; } = true;
+    /// <summary>Anéis de sistema ficam amarelos sob carga (≥ 80 %) e vermelhos no extremo (≥ 95 %). Única cor do Dock.</summary>
+    public bool AlarmColors { get; set; } = true;
+    public bool StatCpu { get; set; } = true;
+    public bool StatGpu { get; set; } = true;
+    public bool StatRam { get; set; } = true;
+    public bool StatDisk { get; set; } = true;
+    /// <summary>Limites de IA: lê só o login local de cada CLI e consulta o próprio provedor.</summary>
+    public bool AiClaude { get; set; } = true;
+    public bool AiCodex { get; set; } = true;
+    /// <summary>Selos de agentes (Claude Code) no ícone do terminal.</summary>
+    public bool AgentBadges { get; set; } = true;
+    public AwakeMode AwakeMode { get; set; } = AwakeMode.Off;
+    /// <summary>Modo que o clique direito liga (o último escolhido).</summary>
+    public AwakeMode AwakeLastMode { get; set; } = AwakeMode.ScreensOn;
+
+    /// <summary>Quantos anéis o widget Stats mostra.</summary>
+    [JsonIgnore]
+    public int StatCount => Math.Max(1, (StatCpu ? 1 : 0) + (StatGpu ? 1 : 0) + (StatRam ? 1 : 0) + (StatDisk ? 1 : 0));
+    [JsonIgnore]
+    public int AiCount => Math.Max(1, (AiClaude ? 1 : 0) + (AiCodex ? 1 : 0));
+
     /// <summary>
     /// Padrão de fábrica = o Dock do dono do app (22/11/2026, atualizado em 24/11/2026): ordem, ligados e estilos. Tipos fora da lista
     /// (novos em versões futuras) entram no fim, desligados.
     /// </summary>
-    private static readonly (WidgetKind Kind, bool On, WidgetStyle Style)[] Factory =
+    private static readonly (WidgetKind Kind, bool On, WidgetStyle Style, WidgetSide Side)[] Factory =
     [
-        // 10/12/2026: cópia exata dos widgets do Dock do dono (ordem, ligados e estilos).
-        (WidgetKind.Media, true, WidgetStyle.Ring), (WidgetKind.AllApps, true, WidgetStyle.Ring), (WidgetKind.System, true, WidgetStyle.Text),
-        (WidgetKind.Network, true, WidgetStyle.Bars), (WidgetKind.Battery, true, WidgetStyle.Ring), (WidgetKind.Clipboard, true, WidgetStyle.Ring),
-        (WidgetKind.Calculator, true, WidgetStyle.Ring), (WidgetKind.Photos, true, WidgetStyle.Ring), (WidgetKind.Devices, true, WidgetStyle.Ring),
-        (WidgetKind.Downloads, true, WidgetStyle.Ring), (WidgetKind.Screenshot, false, WidgetStyle.Ring), (WidgetKind.ColorPicker, false, WidgetStyle.Ring),
-        (WidgetKind.Emoji, false, WidgetStyle.Ring), (WidgetKind.Converter, false, WidgetStyle.Ring), (WidgetKind.Focus, true, WidgetStyle.Ring),
-        (WidgetKind.Stopwatch, false, WidgetStyle.Ring), (WidgetKind.Timer, false, WidgetStyle.Ring), (WidgetKind.Volume, true, WidgetStyle.Ring),
-        (WidgetKind.Todos, false, WidgetStyle.Ring), (WidgetKind.Water, false, WidgetStyle.Ring), (WidgetKind.Posture, false, WidgetStyle.Ring),
-        (WidgetKind.Progress, false, WidgetStyle.Ring), (WidgetKind.Notes, true, WidgetStyle.Ring), (WidgetKind.WorldClock, false, WidgetStyle.Ring),
-        (WidgetKind.Keyboard, true, WidgetStyle.Ring), (WidgetKind.FileShelf, false, WidgetStyle.Ring), (WidgetKind.Bookmarks, false, WidgetStyle.Ring),
-        (WidgetKind.Search, false, WidgetStyle.Ring), (WidgetKind.Weather, true, WidgetStyle.Ring), (WidgetKind.AppSwitcher, true, WidgetStyle.Ring),
-        (WidgetKind.QuickToggles, false, WidgetStyle.Ring), (WidgetKind.VoiceMemo, false, WidgetStyle.Ring), (WidgetKind.Trash, true, WidgetStyle.Ring),
-        (WidgetKind.Calendar, false, WidgetStyle.Ring), (WidgetKind.Services, false, WidgetStyle.Ring), (WidgetKind.AnalogClock, true, WidgetStyle.Ring),
-        (WidgetKind.Island, false, WidgetStyle.Ring), (WidgetKind.Clock, true, WidgetStyle.Ring), (WidgetKind.Drives, true, WidgetStyle.Ring),
-        (WidgetKind.Power, true, WidgetStyle.Ring),
+        // 10/12/2026 (noite): cópia exata do Dock do dono — ordem, ligados, estilos e lado de cada widget (ilhas).
+        (WidgetKind.Media, true, WidgetStyle.Ring, WidgetSide.Left), (WidgetKind.AllApps, true, WidgetStyle.Ring, WidgetSide.Left), (WidgetKind.System, false, WidgetStyle.Text, WidgetSide.Right),
+        (WidgetKind.AiLimits, false, WidgetStyle.Ring, WidgetSide.Right), (WidgetKind.Clipboard, true, WidgetStyle.Ring, WidgetSide.Left), (WidgetKind.Calculator, true, WidgetStyle.Ring, WidgetSide.Left),
+        (WidgetKind.Battery, true, WidgetStyle.Ring, WidgetSide.Right), (WidgetKind.Photos, true, WidgetStyle.Ring, WidgetSide.Left), (WidgetKind.Downloads, true, WidgetStyle.Ring, WidgetSide.Left),
+        (WidgetKind.Focus, true, WidgetStyle.Ring, WidgetSide.Left), (WidgetKind.Devices, true, WidgetStyle.Ring, WidgetSide.Right), (WidgetKind.Stats, true, WidgetStyle.Ring, WidgetSide.Left),
+        (WidgetKind.Screenshot, false, WidgetStyle.Ring, WidgetSide.Right), (WidgetKind.ColorPicker, false, WidgetStyle.Ring, WidgetSide.Right), (WidgetKind.Emoji, false, WidgetStyle.Ring, WidgetSide.Right),
+        (WidgetKind.Converter, false, WidgetStyle.Ring, WidgetSide.Right), (WidgetKind.Network, true, WidgetStyle.Bars, WidgetSide.Left), (WidgetKind.Stopwatch, false, WidgetStyle.Ring, WidgetSide.Right),
+        (WidgetKind.Timer, false, WidgetStyle.Ring, WidgetSide.Right), (WidgetKind.Notes, true, WidgetStyle.Ring, WidgetSide.Right), (WidgetKind.AppSwitcher, true, WidgetStyle.Ring, WidgetSide.Right),
+        (WidgetKind.Trash, true, WidgetStyle.Ring, WidgetSide.Right), (WidgetKind.Todos, false, WidgetStyle.Ring, WidgetSide.Right), (WidgetKind.Water, false, WidgetStyle.Ring, WidgetSide.Right),
+        (WidgetKind.Posture, false, WidgetStyle.Ring, WidgetSide.Right), (WidgetKind.Progress, false, WidgetStyle.Ring, WidgetSide.Right), (WidgetKind.Keyboard, true, WidgetStyle.Ring, WidgetSide.Right),
+        (WidgetKind.WorldClock, false, WidgetStyle.Ring, WidgetSide.Right), (WidgetKind.Weather, true, WidgetStyle.Ring, WidgetSide.Right), (WidgetKind.FileShelf, false, WidgetStyle.Ring, WidgetSide.Right),
+        (WidgetKind.Bookmarks, false, WidgetStyle.Ring, WidgetSide.Right), (WidgetKind.Search, false, WidgetStyle.Ring, WidgetSide.Right), (WidgetKind.Brightness, true, WidgetStyle.Ring, WidgetSide.Right),
+        (WidgetKind.Volume, true, WidgetStyle.Ring, WidgetSide.Right), (WidgetKind.QuickToggles, false, WidgetStyle.Ring, WidgetSide.Right), (WidgetKind.VoiceMemo, false, WidgetStyle.Ring, WidgetSide.Right),
+        (WidgetKind.Awake, true, WidgetStyle.Ring, WidgetSide.Right), (WidgetKind.Calendar, false, WidgetStyle.Ring, WidgetSide.Right), (WidgetKind.Services, false, WidgetStyle.Ring, WidgetSide.Right),
+        (WidgetKind.AnalogClock, true, WidgetStyle.Ring, WidgetSide.Right), (WidgetKind.Island, false, WidgetStyle.Ring, WidgetSide.Right), (WidgetKind.Clock, true, WidgetStyle.Ring, WidgetSide.Right),
+        (WidgetKind.Drives, true, WidgetStyle.Ring, WidgetSide.Right), (WidgetKind.Power, true, WidgetStyle.Ring, WidgetSide.Right),
     ];
 
     /// <summary>Ligados para quem instala do zero (padrão de fábrica). Os demais ficam disponíveis em Configurações.</summary>
@@ -141,11 +185,12 @@ public sealed class WidgetSettings
     /// Widgets contextuais só aparecem quando há algo a mostrar: música tocando, bateria (notebook),
     /// 2+ idiomas de teclado, periféricos com bateria.
     /// </summary>
-    public static bool IsContextual(WidgetKind kind) => kind is WidgetKind.Media or WidgetKind.Battery or WidgetKind.Keyboard or WidgetKind.Devices or WidgetKind.Drives;
+    public static bool IsContextual(WidgetKind kind) => kind is WidgetKind.Media or WidgetKind.Battery or WidgetKind.Keyboard or WidgetKind.Devices or WidgetKind.Drives
+        or WidgetKind.Brightness; // brilho: só com monitor que aceita DDC/CI ou tela de notebook
 
     public static List<WidgetConfig> DefaultItems()
     {
-        var list = Factory.Select(f => new WidgetConfig { Kind = f.Kind, Enabled = f.On, Style = Styles(f.Kind).Contains(f.Style) || Styles(f.Kind).Count == 0 ? f.Style : DefaultStyle(f.Kind) }).ToList();
+        var list = Factory.Select(f => new WidgetConfig { Kind = f.Kind, Enabled = f.On, Side = f.Side, Style = Styles(f.Kind).Contains(f.Style) || Styles(f.Kind).Count == 0 ? f.Style : DefaultStyle(f.Kind) }).ToList();
         foreach (var k in Enum.GetValues<WidgetKind>())
             if (!list.Any(i => i.Kind == k)) list.Add(new WidgetConfig { Kind = k, Enabled = false, Style = DefaultStyle(k) });
         return list;
@@ -185,8 +230,38 @@ public sealed class WidgetSettings
         foreach (var k in Enum.GetValues<WidgetKind>())
             if (!seen.Contains(k)) clean.Add(new WidgetConfig { Kind = k, Enabled = IsContextual(k) && DefaultEnabled(k), Style = DefaultStyle(k) }); // contextuais já se escondem sozinhos
         Items = clean;
+        foreach (var w in Items) if (!Enum.IsDefined(w.Side)) { issues.Add($"lado inválido para {w.Kind}"); w.Side = WidgetSide.Right; }
+        if (!Enum.IsDefined(AwakeMode)) AwakeMode = AwakeMode.Off;
+        if (!Enum.IsDefined(AwakeLastMode) || AwakeLastMode == AwakeMode.Off) AwakeLastMode = AwakeMode.ScreensOn;
         if (FocusMinutes is < 1 or > 180) { issues.Add($"focusMinutes {FocusMinutes} fora de 1–180"); FocusMinutes = Math.Clamp(FocusMinutes, 1, 180); }
         return issues;
+    }
+
+    /// <summary>
+    /// Liga uma vez os widgets novos (ideias do Spaces Dock) no Dock de quem atualiza: player à esquerda, limites de IA e
+    /// anéis de sistema no lugar do CPU/RAM antigo, brilho e "manter acordado" junto do volume. Tudo pode ser desfeito em Configurações.
+    /// </summary>
+    public void SeedSpacesDock()
+    {
+        Sanitize();
+        WidgetConfig Get(WidgetKind k) => Items.First(i => i.Kind == k);
+        void MoveAfter(WidgetKind kind, WidgetKind anchor)
+        {
+            var w = Get(kind);
+            Items.Remove(w);
+            Items.Insert(Items.IndexOf(Get(anchor)) + 1, w);
+        }
+        Get(WidgetKind.Media).Side = WidgetSide.Left;
+        var system = Get(WidgetKind.System);
+        Get(WidgetKind.Stats).Enabled = true;
+        Get(WidgetKind.AiLimits).Enabled = true;
+        Get(WidgetKind.Brightness).Enabled = true;
+        Get(WidgetKind.Awake).Enabled = true;
+        MoveAfter(WidgetKind.Stats, WidgetKind.System);
+        MoveAfter(WidgetKind.AiLimits, WidgetKind.System);
+        MoveAfter(WidgetKind.Brightness, WidgetKind.Volume);
+        MoveAfter(WidgetKind.Awake, WidgetKind.Brightness);
+        if (system.Enabled) system.Enabled = false; // os anéis novos mostram CPU e RAM (com GPU e disco)
     }
 
     /// <summary>Largura de cada widget em "vagas" de ícone (o tamanho acompanha o tamanho dos ícones).</summary>
@@ -196,7 +271,9 @@ public sealed class WidgetSettings
 
     public double WidthInSlots(WidgetKind kind) => kind switch
     {
-        WidgetKind.Media => 3.2,
+        WidgetKind.Media => PlayerControls ? 4.6 : 3.2,
+        WidgetKind.Stats => 0.15 + 0.95 * StatCount,
+        WidgetKind.AiLimits => 0.15 + 0.95 * AiCount,
         WidgetKind.System => StyleOf(kind) is WidgetStyle.Line or WidgetStyle.Bars ? 2.6 : 1.9,
         WidgetKind.Network => StyleOf(kind) == WidgetStyle.Text ? 1.9 : 2.6,
         WidgetKind.Volume => 1.0,

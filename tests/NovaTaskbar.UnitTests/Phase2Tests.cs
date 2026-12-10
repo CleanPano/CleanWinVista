@@ -300,11 +300,13 @@ public class PackagedPathValidationTests
         var s = new DockSettings();
         Assert.Equal((DockMode.Extended, GlassMaterial.Acrylic, ThemePreference.System), (s.Mode, s.Appearance.Material, s.Appearance.Theme));
         Assert.Equal((0.6, 0.04, 12.0, false), (s.Appearance.TintOpacity, s.Appearance.LuminosityOpacity, s.Appearance.CornerRadius, s.Appearance.BorderVisible));
-        Assert.Equal((35.0, 2.0, 7.0, 23.0), (s.Layout.IconSize, s.Layout.IconSpacing, s.Layout.Padding, s.Layout.ScreenMargin));
+        Assert.Equal((30.0, 2.0, 7.0, 23.0), (s.Layout.IconSize, s.Layout.IconSpacing, s.Layout.Padding, s.Layout.ScreenMargin));
         Assert.Equal((1.22, 170.0, 30, 25, 0.2), (s.Magnification.MaxScale, s.Magnification.Radius, s.Magnification.AnimationDurationMs, s.Magnification.HoverSmoothingMs, s.Magnification.NeighborInfluence));
         Assert.True(s.Behavior.MinimizeIfActive);
         Assert.True(s.Widgets.AllowNetwork); // 10/12/2026: padrão = Dock do dono (clima ligado)
-        Assert.Equal(new[] { WidgetKind.Media, WidgetKind.AllApps, WidgetKind.System, WidgetKind.Network }, s.Widgets.Items.Take(4).Select(i => i.Kind));
+        Assert.Equal(new[] { WidgetKind.Media, WidgetKind.AllApps, WidgetKind.System, WidgetKind.AiLimits }, s.Widgets.Items.Take(4).Select(i => i.Kind));
+        Assert.Equal(WidgetSide.Left, s.Widgets.Items[0].Side); // player à esquerda (ilhas)
+        Assert.True(s.Widgets.Islands);
         Assert.Equal(WidgetKind.Power, s.Widgets.Items.Last(i => i.Enabled).Kind); // botão de energia fecha o Dock, depois do relógio
         Assert.Equal(Enum.GetValues<WidgetKind>().Length, s.Widgets.Items.Select(i => i.Kind).Distinct().Count());
 

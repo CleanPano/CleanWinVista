@@ -18,7 +18,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <Version>1.0.10</Version>
+    <Version>1.0.11</Version>
     <Product>CleanWinVista</Product>
     <AssemblyTitle>CleanWinVista</AssemblyTitle>
     <Company>ElChef</Company>
@@ -44,6 +44,8 @@
     <Content Include="Assets\CleanWinVista-64.png" CopyToOutputDirectory="PreserveNewest" />
     <!-- Traduções (texto-fonte em inglês; 19 idiomas) -->
     <Content Include="i18n\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Avisos de terceiros (ícones de clima Phosphor/Favowrite, MIT) vão junto com o app. -->
+    <Content Include="..\..\THIRD_PARTY_NOTICES.md" Link="THIRD_PARTY_NOTICES.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

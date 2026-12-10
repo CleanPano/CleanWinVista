@@ -36,6 +36,8 @@ internal abstract class WidgetView
     /// <summary>Avança animações próprias; true enquanto ainda se move.</summary>
     public virtual bool Step(double dt) => false;
     public virtual void OnClick(FrameworkElement anchor, global::Windows.Foundation.Point at) { }
+    /// <summary>Clique com a posição horizontal dentro do widget (DIP, 0 = borda esquerda) — ex.: botões do player.</summary>
+    public virtual void OnClickAt(double x, FrameworkElement anchor, global::Windows.Foundation.Point at) => OnClick(anchor, at);
     public virtual void OnWheel(int delta) { }
     public virtual void AddMenuItems(MenuFlyout menu) { }
     /// <summary>Aceita arquivos soltos sobre o widget (ex.: prateleira).</summary>

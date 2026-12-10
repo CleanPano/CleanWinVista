@@ -41,6 +41,15 @@ internal sealed class WidgetHost : IDisposable
     private long _contextTicks;
     private bool _readingDevices;
 
+    // ---- Ideias do Spaces Dock
+    private PerfCounters? _perf;
+    private bool _readingBrightness, _readingAi;
+    private const int BrightnessCheckTicks = 6; // 6 × 5 s = 30 s (DDC/CI é lento)
+    private static readonly TimeSpan AiInterval = TimeSpan.FromMinutes(5);
+
+    /// <summary>Monitor onde o Dock está (brilho). Definido pelo Dock a cada mudança de layout.</summary>
+    public static IntPtr DockMonitor { get; set; }
+
     public WidgetHost(SettingsService settings, AudioVolume audio, MediaWatcher media, WidgetStore store, SecretStore secrets, NetGate net,
         NovaTaskbar.Windows.Apps.AppLauncher launcher, ILogger<WidgetHost> log)
     {
@@ -60,7 +69,9 @@ internal sealed class WidgetHost : IDisposable
         {
             var d = TimeSpan.FromMinutes(_settings.Current.Widgets.FocusMinutes);
             if (Focus.Duration != d) { Focus.SetDuration(d); Refresh(); }
+            ApplyAwake();
         };
+        ApplyAwake();
     }
 
     public AudioVolume Audio { get; }
@@ -110,6 +121,7 @@ internal sealed class WidgetHost : IDisposable
         SampleKeyboard();
         _data.RemovableDrives = DrivesWidget.Read(); // barato (lista de unidades); a cada 5 s
         if (t % DevicesCheckTicks == 0) _ = RefreshDevicesAsync();
+        if (t % BrightnessCheckTicks == 0 && Enabled(WidgetKind.Brightness)) _ = RefreshBrightnessAsync();
         Evaluate(raise); // também expira a carência da música pausada
     }
 
@@ -122,7 +134,8 @@ internal sealed class WidgetHost : IDisposable
             | Toggle(WidgetKind.Battery, _data.Battery.HasBattery)                 // só notebooks/tablets
             | Toggle(WidgetKind.Keyboard, _data.Keyboards.Count >= 2)
             | Toggle(WidgetKind.Devices, _data.Devices.Count > 0)
-            | Toggle(WidgetKind.Drives, _data.RemovableDrives.Count > 0);
+            | Toggle(WidgetKind.Drives, _data.RemovableDrives.Count > 0)
+            | Toggle(WidgetKind.Brightness, _data.Brightness is not null);
         if ((changed || force) && raise) ContextChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -149,7 +162,7 @@ internal sealed class WidgetHost : IDisposable
             WidgetKind.Network => new NetworkWidget(iconSize, width, cfg.StyleOf(kind)),
             WidgetKind.Battery => new BatteryWidget(iconSize, width),
             WidgetKind.Volume => new VolumeWidget(iconSize, width, Audio),
-            WidgetKind.Media => new MediaWidget(iconSize, width, Media, reduceMotion),
+            WidgetKind.Media => new MediaWidget(iconSize, width, Media, reduceMotion, cfg.PlayerControls),
             WidgetKind.Focus => new FocusWidget(iconSize, width, Focus, cfg, Refresh),
             WidgetKind.Keyboard => new KeyboardWidget(iconSize, width, Keyboards, Refresh),
             WidgetKind.Devices => new DevicesWidget(iconSize, width),
@@ -184,6 +197,10 @@ internal sealed class WidgetHost : IDisposable
             WidgetKind.Drives => new DrivesWidget(iconSize, width),
             WidgetKind.AllApps => new AllAppsWidget(iconSize, width, Context),
             WidgetKind.Island => new IslandWidget(iconSize, width, cfg, Focus, Media, reduceMotion, Context),
+            WidgetKind.Stats => new StatsWidget(iconSize, width, cfg),
+            WidgetKind.Brightness => new BrightnessWidget(iconSize, width, this),
+            WidgetKind.Awake => new AwakeWidget(iconSize, width, this),
+            WidgetKind.AiLimits => new AiLimitsWidget(iconSize, width, cfg, this),
             _ => throw new ArgumentOutOfRangeException(nameof(kind)),
         };
         return v;
@@ -232,7 +249,10 @@ internal sealed class WidgetHost : IDisposable
         bool Has(WidgetKind k) => _views.Any(v => v.Kind == k);
         try
         {
-            if (Has(WidgetKind.System) && (all || _ticks % 2 == 0)) SampleSystem();
+            if ((Has(WidgetKind.System) || Has(WidgetKind.Stats)) && (all || _ticks % 2 == 0)) SampleSystem();
+            if (Has(WidgetKind.Stats) && (all || _ticks % 2 == 0)) SamplePerf();
+            if (Has(WidgetKind.Stats) && (all || _ticks % 30 == 0)) _data.Disk = DiskUsage.SystemDrive();
+            if (Has(WidgetKind.AiLimits) && DateTime.UtcNow - _data.AiUpdated > AiInterval) _ = RefreshAiAsync();
             if (Has(WidgetKind.Network) && (all || _ticks % 2 == 0)) SampleNetwork();
             if (Has(WidgetKind.Volume) && (all || _ticks % 2 == 1)) _data.Volume = Audio.Read();
             if (Has(WidgetKind.Battery) && (all || _ticks % 30 == 0)) _data.Battery = SystemMetrics.Battery();
@@ -272,6 +292,114 @@ internal sealed class WidgetHost : IDisposable
         if (_data.Memory is { } m) _data.RamHistory.Add(m.UsedPercent);
     }
 
+    // ---------------- Ideias do Spaces Dock
+
+    private bool Enabled(WidgetKind kind) =>
+        _settings.Current.Mode == NovaTaskbar.Core.Configuration.DockMode.Extended && _settings.Current.Widgets.Items.Any(w => w.Kind == kind && w.Enabled);
+
+    private void SamplePerf()
+    {
+        _perf ??= new PerfCounters();
+        if (!_perf.Sample()) return;
+        _data.Gpu = _perf.Gpu();
+        _data.Cores = _perf.Cores();
+        if (_data.Gpu is { } g) _data.GpuHistory.Add(g);
+    }
+
+    /// <summary>Lê o brilho fora do UI thread (DDC/CI leva dezenas de ms).</summary>
+    public async Task RefreshBrightnessAsync()
+    {
+        if (_readingBrightness) return;
+        _readingBrightness = true;
+        try
+        {
+            var monitor = DockMonitor;
+            int? value = await Task.Run(() => MonitorBrightness.Read(monitor));
+            bool appeared = (value is null) != (_data.Brightness is null);
+            _data.Brightness = value;
+            if (appeared) Evaluate(raise: true);
+            Push();
+        }
+        finally { _readingBrightness = false; }
+    }
+
+    public async Task SetBrightnessAsync(int percent)
+    {
+        var monitor = DockMonitor;
+        _data.Brightness = Math.Clamp(percent, 0, 100); // resposta imediata; confirma depois
+        Push();
+        int? applied = await Task.Run(() => MonitorBrightness.Set(monitor, percent));
+        if (applied is null) _log.LogInformation("Brilho: o monitor não aceitou a mudança");
+    }
+
+    /// <summary>Aplica o "Manter acordado" (só com o widget ligado; desligar o widget devolve o Windows ao normal).</summary>
+    private void ApplyAwake()
+    {
+        var mode = Enabled(WidgetKind.Awake) ? _settings.Current.Widgets.AwakeMode : AwakeMode.Off;
+        if (KeepAwake.Current != mode) KeepAwake.Apply(mode);
+    }
+
+    public void SetAwake(AwakeMode mode) => _settings.Update(s =>
+    {
+        s.Widgets.AwakeMode = mode;
+        if (mode != AwakeMode.Off) s.Widgets.AwakeLastMode = mode;
+    });
+
+    /// <summary>Limites de IA: lê o login local de cada CLI (só leitura) e consulta o próprio provedor via NetGate.</summary>
+    public async Task RefreshAiAsync()
+    {
+        if (_readingAi) return;
+        _readingAi = true;
+        _data.AiUpdated = DateTime.UtcNow;
+        try
+        {
+            var cfg = _settings.Current.Widgets;
+            var list = new List<ProviderUsage>();
+            if (cfg.AiClaude) list.Add(await ReadClaudeAsync());
+            if (cfg.AiCodex) list.Add(await ReadCodexAsync());
+            _data.Ai = list;
+            Push();
+        }
+        finally { _readingAi = false; }
+    }
+
+    private static string Home(string env, string folder) =>
+        Environment.GetEnvironmentVariable(env) is { Length: > 0 } custom ? custom
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), folder);
+
+    private static async Task<string?> ReadSmallFileAsync(string path)
+    {
+        try { return File.Exists(path) && new FileInfo(path).Length < 256 * 1024 ? await File.ReadAllTextAsync(path) : null; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    private async Task<ProviderUsage> ReadClaudeAsync()
+    {
+        if (!Context.Net.Allowed) return ProviderUsage.Fail(AiProvider.Claude, "Internet widgets are off");
+        var json = await ReadSmallFileAsync(Path.Combine(Home("CLAUDE_CONFIG_DIR", ".claude"), ".credentials.json"));
+        var token = json is null ? null : AiUsageParser.ClaudeToken(json, DateTimeOffset.UtcNow);
+        if (token is null) return ProviderUsage.Fail(AiProvider.Claude, "Sign in to Claude Code (run claude)");
+        var body = await Context.Net.GetStringAsync(AiUsageParser.ClaudeUsageUrl,
+        [
+            new("Authorization", "Bearer " + token),
+            new("anthropic-beta", "oauth-2025-04-20"),
+            new("Accept", "application/json"),
+        ]);
+        return body is null ? ProviderUsage.Fail(AiProvider.Claude, "Could not read the limits (open Claude Code to renew the sign-in)") : AiUsageParser.ParseClaude(body);
+    }
+
+    private async Task<ProviderUsage> ReadCodexAsync()
+    {
+        if (!Context.Net.Allowed) return ProviderUsage.Fail(AiProvider.Codex, "Internet widgets are off");
+        var json = await ReadSmallFileAsync(Path.Combine(Home("CODEX_HOME", ".codex"), "auth.json"));
+        var auth = json is null ? null : AiUsageParser.CodexToken(json);
+        if (auth is not { } a) return ProviderUsage.Fail(AiProvider.Codex, "Sign in to the Codex CLI (run codex)");
+        var headers = new List<KeyValuePair<string, string>> { new("Authorization", "Bearer " + a.Token), new("Accept", "application/json") };
+        if (!string.IsNullOrEmpty(a.Account)) headers.Add(new("ChatGPT-Account-Id", a.Account));
+        var body = await Context.Net.GetStringAsync(AiUsageParser.CodexUsageUrl, headers);
+        return body is null ? ProviderUsage.Fail(AiProvider.Codex, "Could not read the limits (open the Codex CLI to renew the sign-in)") : AiUsageParser.ParseCodex(body, DateTimeOffset.UtcNow);
+    }
+
     private void SampleNetwork()
     {
         _data.Network = _metrics.Network();
@@ -291,7 +419,13 @@ internal sealed class WidgetHost : IDisposable
     {
         if (_views.Count == 0) return;
         _data.MediaActive = IslandRules.MediaActive(_data.Media.HasSession, _data.Media.Playing, _lastPlayingUtc, DateTime.UtcNow);
-        foreach (var v in _views) v.Update(_data);
+        foreach (var v in _views)
+        {
+            // Push roda em callbacks do DispatcherQueue: uma exceção aqui não chega ao UnhandledException do XAML e o
+            // Windows fecha o app na hora (falha "stowed" no CoreMessagingXP, travamento de 10/12/2026). Isola cada widget.
+            try { v.Update(_data); }
+            catch (Exception ex) { _log.LogError(ex, "Widget {Kind} falhou ao atualizar", v.Kind); }
+        }
         NeedsFrame?.Invoke(this, EventArgs.Empty);
     }
 
@@ -330,6 +464,7 @@ internal sealed class WidgetHost : IDisposable
     {
         _timer?.Stop();
         _contextTimer?.Stop();
+        _perf?.Dispose();
         Media.Dispose();
     }
 }

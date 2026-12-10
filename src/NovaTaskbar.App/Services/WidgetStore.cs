@@ -7,6 +7,8 @@ namespace NovaTaskbar.App.Services;
 /// <summary>Dados que o usuário cria nos widgets (notas, tarefas, favoritos…). Só local; nunca sai do PC.</summary>
 internal sealed class WidgetUserData
 {
+    /// <summary>Último uso de cada app (executável normalizado → data). Só local; organiza o "Todos os apps".</summary>
+    public Dictionary<string, DateTime> AppLastUsed { get; set; } = new();
     /// <summary>Formato antigo (uma nota só). Migrado para <see cref="NoteList"/> na primeira abertura.</summary>
     public string Notes { get; set; } = "";
     public List<NoteItem> NoteList { get; set; } = new();

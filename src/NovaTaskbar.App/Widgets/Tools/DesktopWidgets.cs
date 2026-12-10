@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml.Controls;
 using NovaTaskbar.App.Services;
 using NovaTaskbar.Core.Localization;
 using NovaTaskbar.Core.Widgets;
+using NovaTaskbar.Core.Tools;
 using NovaTaskbar.Windows.Interop;
 
 namespace NovaTaskbar.App.Widgets;
@@ -109,61 +110,135 @@ internal sealed class DrivesWidget(double iconSize, double width) : PanelWidget(
 }
 
 /// <summary>Todos os apps: grade com ícones dos atalhos do menu Iniciar e busca (ideia do botão "Mostrar aplicativos" do Dash to Dock).</summary>
-internal sealed class AllAppsWidget(double iconSize, double width, WidgetContext ctx) : PanelWidget(WidgetKind.AllApps, iconSize, width, "")
+internal sealed class AllAppsWidget(double iconSize, double width, WidgetContext ctx) : PanelWidget(WidgetKind.AllApps, iconSize, width, "\uE71D")
 {
-    private static IReadOnlyList<(string Name, string Path)>? s_apps;
+    private static IReadOnlyList<CatalogApp>? s_apps;
 
     public override string Tooltip => L.T("All apps");
     public override void Update(WidgetData d) { }
 
+    private static string CategoryName(AppCategory c) => c switch
+    {
+        AppCategory.Recent => L.T("Recently installed or used"),
+        AppCategory.Internet => L.T("Internet and communication"),
+        AppCategory.Productivity => L.T("Productivity"),
+        AppCategory.Development => L.T("Development"),
+        AppCategory.Creative => L.T("Creative and design"),
+        AppCategory.Media => L.T("Music, photos and video"),
+        AppCategory.Games => L.T("Games"),
+        AppCategory.System => L.T("Control Panel and Windows tools"),
+        _ => L.T("Other apps"),
+    };
+
+    /// <summary>Apps do menu Iniciar com pasta, executável de destino e data do atalho (cache até reabrir o Dock).</summary>
+    private static IReadOnlyList<CatalogApp> LoadApps()
+    {
+        var roots = new[]
+        {
+            System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.StartMenu), "Programs"),
+            System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonStartMenu), "Programs"),
+        };
+        var list = new List<CatalogApp>();
+        foreach (var (name, path) in SearchWidget.StartMenuApps())
+        {
+            string? folder = null;
+            foreach (var r in roots)
+                if (path.StartsWith(r, StringComparison.OrdinalIgnoreCase))
+                    folder = System.IO.Path.GetDirectoryName(path[r.Length..].TrimStart('\\'));
+            string? exe = null;
+            try { exe = ShellLink.Read(path)?.TargetPath; } catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or IOException or UnauthorizedAccessException) { }
+            DateTime installed = DateTime.MinValue;
+            try { installed = File.GetCreationTime(path); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            list.Add(new CatalogApp(name, path, string.IsNullOrEmpty(folder) ? null : folder, exe, installed));
+        }
+        return list;
+    }
+
     protected override FrameworkElement BuildPanel()
     {
-        s_apps ??= SearchWidget.StartMenuApps().GroupBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).Select(g => g.First())
-            .OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
-        var p = Panel(L.T("All apps"), 520);
+        s_apps ??= LoadApps();
+        var sections = AppCatalog.Sections(s_apps, ctx.Store.Data.AppLastUsed, DateTime.Now);
+        var p = Panel(L.T("All apps"), 560);
         var box = new TextBox { PlaceholderText = L.T("Filter apps…") };
-        var grid = new VariableSizedWrapGrid { Orientation = Orientation.Horizontal, ItemWidth = 96, ItemHeight = 92 };
-        var tiles = new List<(string Name, FrameworkElement Tile)>();
-        foreach (var (name, path) in s_apps)
+        var content = new StackPanel { Spacing = 6 };
+        var all = new List<(CatalogApp App, FrameworkElement Tile, int Section)>();
+        var headers = new List<(TextBlock Header, VariableSizedWrapGrid Grid)>();
+
+        for (int si = 0; si < sections.Count; si++)
         {
-            string target = path, label = name;
-            var img = new Image { Width = 32, Height = 32 };
-            var sp = new StackPanel { Spacing = 4, HorizontalAlignment = HorizontalAlignment.Center };
-            sp.Children.Add(img);
-            sp.Children.Add(new TextBlock { Text = name, FontSize = 11, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis, Width = 84 });
-            var b = new Button { Content = sp, Width = 92, Height = 88, Padding = new Thickness(2), Background = null, BorderThickness = new Thickness(0) };
-            ToolTipService.SetToolTip(b, name);
-            b.Click += (_, _) => { ctx.Launcher.Launch(target, label); OpenPanel?.Hide(); };
-            grid.Children.Add(b);
-            tiles.Add((name, b));
-            if (WidgetActions.Icons is { } icons)
+            var (category, apps) = sections[si];
+            var header = new TextBlock
             {
-                var task = icons.GetPixelsAsync(target, 64);
-                _ = task.ContinueWith(t => { if (t.Status == TaskStatus.RanToCompletion) img.Source = IconService.ToImageSource(t.Result); },
-                    TaskScheduler.FromCurrentSynchronizationContext());
+                Text = $"{CategoryName(category)}  ·  {apps.Count}",
+                FontSize = 12, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Opacity = 0.65,
+                Margin = new Thickness(4, si == 0 ? 2 : 10, 0, 0),
+            };
+            var grid = new VariableSizedWrapGrid { Orientation = Orientation.Horizontal, ItemWidth = 96, ItemHeight = 92 };
+            foreach (var app in apps)
+            {
+                var tile = Tile(app);
+                grid.Children.Add(tile);
+                all.Add((app, tile, si));
             }
+            content.Children.Add(header);
+            content.Children.Add(grid);
+            headers.Add((header, grid));
         }
+
         box.TextChanged += (_, _) =>
         {
             string q = box.Text.Trim();
-            foreach (var (name, tile) in tiles)
-                tile.Visibility = q.Length == 0 || name.Contains(q, StringComparison.CurrentCultureIgnoreCase) ? Visibility.Visible : Visibility.Collapsed;
+            var visible = new int[headers.Count];
+            foreach (var (app, tile, si) in all)
+            {
+                bool on = q.Length == 0 || app.Name.Contains(q, StringComparison.CurrentCultureIgnoreCase);
+                // Filtrando, a seção "Recentes" some para não repetir o mesmo app duas vezes.
+                if (q.Length > 0 && sections[si].Category == AppCategory.Recent) on = false;
+                tile.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+                if (on) visible[si]++;
+            }
+            for (int i = 0; i < headers.Count; i++)
+            {
+                var vis = visible[i] > 0 ? Visibility.Visible : Visibility.Collapsed;
+                headers[i].Header.Visibility = vis;
+                headers[i].Grid.Visibility = vis;
+            }
         };
         box.KeyDown += (_, e) =>
         {
             if (e.Key != global::Windows.System.VirtualKey.Enter) return;
-            var first = tiles.FirstOrDefault(t => t.Tile.Visibility == Visibility.Visible);
-            if (first.Name != null)
-            {
-                var app = s_apps.First(a => a.Name == first.Name);
-                ctx.Launcher.Launch(app.Path, app.Name);
-                OpenPanel?.Hide();
-            }
+            var first = all.FirstOrDefault(t => t.Tile.Visibility == Visibility.Visible);
+            if (first.App != null) Launch(first.App);
         };
         box.Loaded += (_, _) => box.Focus(FocusState.Programmatic);
         p.Children.Add(box);
         if (s_apps.Count == 0) p.Children.Add(Hint(L.T("No apps found in the Start menu.")));
-        p.Children.Add(Scroll(grid, 420));
+        p.Children.Add(Scroll(content, 460));
         return p;
+    }
+
+    private void Launch(CatalogApp app)
+    {
+        ctx.Launcher.Launch(app.Path, app.Name);
+        if (app.TargetExe is { Length: > 0 } exe) ctx.Store.Update(d => AppCatalog.Touch(d.AppLastUsed, exe, DateTime.Now, TimeSpan.Zero));
+        OpenPanel?.Hide();
+    }
+
+    private Button Tile(CatalogApp app)
+    {
+        var img = new Image { Width = 32, Height = 32 };
+        var sp = new StackPanel { Spacing = 4, HorizontalAlignment = HorizontalAlignment.Center };
+        sp.Children.Add(img);
+        sp.Children.Add(new TextBlock { Text = app.Name, FontSize = 11, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis, Width = 84 });
+        var b = new Button { Content = sp, Width = 92, Height = 88, Padding = new Thickness(2), Background = null, BorderThickness = new Thickness(0) };
+        ToolTipService.SetToolTip(b, app.Name);
+        b.Click += (_, _) => Launch(app);
+        if (WidgetActions.Icons is { } icons)
+        {
+            var task = icons.GetPixelsAsync(app.Path, 64);
+            _ = task.ContinueWith(t => { if (t.Status == TaskStatus.RanToCompletion) img.Source = IconService.ToImageSource(t.Result); },
+                TaskScheduler.FromCurrentSynchronizationContext());
+        }
+        return b;
     }
 }

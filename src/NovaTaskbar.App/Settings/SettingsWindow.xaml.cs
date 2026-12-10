@@ -157,6 +157,7 @@ public sealed partial class SettingsWindow : Window
 
     private void OnWidgetUp(object sender, RoutedEventArgs e) => ViewModel.MoveWidgetUpCommand.Execute((sender as FrameworkElement)?.Tag);
     private void OnWidgetDown(object sender, RoutedEventArgs e) => ViewModel.MoveWidgetDownCommand.Execute((sender as FrameworkElement)?.Tag);
+    private void OnWidgetSide(object sender, RoutedEventArgs e) => ViewModel.FlipWidgetSideCommand.Execute((sender as FrameworkElement)?.Tag);
     private void OnMoveUp(object sender, RoutedEventArgs e) => ViewModel.MoveUpCommand.Execute((sender as FrameworkElement)?.Tag);
     private void OnMoveDown(object sender, RoutedEventArgs e) => ViewModel.MoveDownCommand.Execute((sender as FrameworkElement)?.Tag);
     private void OnRemove(object sender, RoutedEventArgs e) => ViewModel.RemoveAppCommand.Execute((sender as FrameworkElement)?.Tag);

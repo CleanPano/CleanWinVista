@@ -145,6 +145,12 @@
                         <TextBlock Text="Icons and position" Style="{StaticResource Section}" />
                         <Slider Header="Icon size" Minimum="24" Maximum="96" StepFrequency="1"
                                 Value="{x:Bind ViewModel.IconSize, Mode=TwoWay}" />
+                        <ComboBox Header="Density" SelectedIndex="{x:Bind ViewModel.DensityIndex, Mode=TwoWay}" MinWidth="220" Margin="0,0,0,4"
+                                  PlaceholderText="Custom">
+                            <ComboBoxItem Content="Compact" />
+                            <ComboBoxItem Content="Normal" />
+                            <ComboBoxItem Content="Roomy" />
+                        </ComboBox>
                         <Slider Header="Spacing" Minimum="0" Maximum="24" StepFrequency="1"
                                 Value="{x:Bind ViewModel.IconSpacing, Mode=TwoWay}" />
                         <Slider Header="Inner padding" Minimum="0" Maximum="24" StepFrequency="1"
@@ -192,6 +198,10 @@
                         </Grid>
                         <TextBlock Style="{StaticResource Hint}"
                                    Text="Shown to the right of the apps in Extended mode. Click a tool widget to open its panel; right-click for more options; scroll over the volume to adjust it." />
+                        <ToggleSwitch Header="Islands: each family of widgets in its own glass pill" IsOn="{x:Bind ViewModel.Islands, Mode=TwoWay}" />
+                        <ToggleSwitch Header="Keep the apps pill in the center of the screen (off = the whole Dock is centered)" IsOn="{x:Bind ViewModel.CenterApps, Mode=TwoWay}" />
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="Drag a widget to the other side of the apps (or use the arrow next to it below) to move it. Music, system, controls, AI and time each get their own island." />
                         <ToggleSwitch Header="Allow internet widgets (weather, agenda, currencies, services)" IsOn="{x:Bind ViewModel.AllowNetwork, Mode=TwoWay}" />
                         <TextBlock Style="{StaticResource Hint}"
                                    Text="When off, no widget accesses the internet. When on, only the weather, agenda, currency and services widgets make direct HTTPS requests to the services you set up. API keys are stored encrypted on this PC." />
@@ -202,6 +212,7 @@
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="Auto" />
@@ -217,7 +228,10 @@
                                         <Button Grid.Column="4" Tag="{x:Bind}" Click="OnWidgetDown" ToolTipService.ToolTip="Move right">
                                             <FontIcon Glyph="&#xE70D;" FontSize="12" />
                                         </Button>
-                                        <ToggleSwitch Grid.Column="5" IsOn="{x:Bind Enabled, Mode=TwoWay}" OnContent="" OffContent="" MinWidth="0" />
+                                        <Button Grid.Column="5" Tag="{x:Bind}" Click="OnWidgetSide" ToolTipService.ToolTip="Side of the apps (left or right)">
+                                            <FontIcon Glyph="{x:Bind SideGlyph}" FontSize="12" />
+                                        </Button>
+                                        <ToggleSwitch Grid.Column="6" IsOn="{x:Bind Enabled, Mode=TwoWay}" OnContent="" OffContent="" MinWidth="0" />
                                     </Grid>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
@@ -232,6 +246,42 @@
                         </Grid>
                         <Slider Header="Focus timer length (min)" Minimum="5" Maximum="90" StepFrequency="5"
                                 Value="{x:Bind ViewModel.FocusMinutes, Mode=TwoWay}" />
+                        <ToggleSwitch Header="Player buttons (previous, play/pause, next)" IsOn="{x:Bind ViewModel.PlayerControls, Mode=TwoWay}" />
+                        <TextBlock Text="System rings" Style="{StaticResource Section}" Margin="0,8,0,0" />
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <ToggleSwitch Header="CPU" IsOn="{x:Bind ViewModel.StatCpu, Mode=TwoWay}" MinWidth="0" />
+                            <ToggleSwitch Grid.Column="1" Header="GPU" IsOn="{x:Bind ViewModel.StatGpu, Mode=TwoWay}" MinWidth="0" />
+                            <ToggleSwitch Grid.Column="2" Header="RAM" IsOn="{x:Bind ViewModel.StatRam, Mode=TwoWay}" MinWidth="0" />
+                            <ToggleSwitch Grid.Column="3" Header="Disk" IsOn="{x:Bind ViewModel.StatDisk, Mode=TwoWay}" MinWidth="0" />
+                        </Grid>
+                        <ToggleSwitch Header="Alarm colors: yellow from 80 %, red from 95 % (the only colors in the Dock)" IsOn="{x:Bind ViewModel.AlarmColors, Mode=TwoWay}" />
+                        <TextBlock Text="AI limits" Style="{StaticResource Section}" Margin="0,8,0,0" />
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="Two rings per provider: outside = 5-hour session, inside = week. Reads only the sign-in that Claude Code and the Codex CLI already saved on this PC and asks the provider itself; nothing is stored or sent anywhere else. Needs internet widgets on." />
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <ToggleSwitch Header="Claude" IsOn="{x:Bind ViewModel.AiClaude, Mode=TwoWay}" />
+                            <ToggleSwitch Grid.Column="1" Header="Codex (OpenAI)" IsOn="{x:Bind ViewModel.AiCodex, Mode=TwoWay}" />
+                        </Grid>
+                        <TextBlock Text="AI agent badges" Style="{StaticResource Section}" Margin="0,8,0,0" />
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="The icon of the terminal where Claude Code runs gets a badge: spinning while it works, pulsing when it needs you, a check mark when it is done. Needs the Claude Code hooks (button below edits ~/.claude/settings.json and keeps a backup)." />
+                        <ToggleSwitch Header="Show agent badges" IsOn="{x:Bind ViewModel.AgentBadges, Mode=TwoWay}" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Content="Install Claude Code hooks" Command="{x:Bind ViewModel.InstallHooksCommand}" />
+                            <Button Content="Remove hooks" Command="{x:Bind ViewModel.RemoveHooksCommand}" />
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource Hint}" Text="{x:Bind ViewModel.HooksStatus, Mode=OneWay}" />
+                        <TextBlock Style="{StaticResource Hint}" Text="{x:Bind ViewModel.HooksMessage, Mode=OneWay}" />
                     </StackPanel>
                 </Border>
 
