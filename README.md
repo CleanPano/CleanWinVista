@@ -66,7 +66,7 @@ The widgets appear on both sides of your apps, grouped into glass islands. Click
 
 ## Install
 
-1. Download **`CleanWinVista-Setup-1.0.12.exe`** from the [latest release](../../releases/latest).
+1. Download **`CleanWinVista-Setup-1.0.13.exe`** from the [latest release](../../releases/latest).
 2. Run it. The installer has the same glass look as the dock and takes four steps: **Language → Options → Install → Finish**.
 3. Pick your language (it becomes the app's language), the install folder, the Start menu and desktop shortcuts, and whether the dock starts with Windows.
 4. Optionally, tick **Also install CleanPano** (my free PC cleaner, [CleanPano](https://github.com/CleanPano/CleanPano)) or **Also install MiniWin** (tiling windows, [MiniWin](https://github.com/ElChefZ/MiniWin)). The latest installer is downloaded from GitHub and opens afterwards.
@@ -118,7 +118,7 @@ You can also double-click **`RUN.cmd`**. It builds, tests, publishes the Release
 **Building the single-file installer (NSIS):**
 
 ```bash
-makensis -DVERSION=1.0.12 installer/CleanWinVista.nsi   # → dist/CleanWinVista-Setup-1.0.12.exe
+makensis -DVERSION=1.0.13 installer/CleanWinVista.nsi   # → dist/CleanWinVista-Setup-1.0.13.exe
 ```
 
 ## Documentation
