@@ -67,9 +67,33 @@ internal static class WidgetActions
     /// <summary>Lado em que os painéis abrem (para longe da borda da tela). Definido pelo DockWindow antes do clique.</summary>
     public static FlyoutPlacementMode PanelPlacement { get; set; } = FlyoutPlacementMode.Top;
 
+    /// <summary>Widget que está abrindo o painel agora (definido pelo DockWindow antes do clique).</summary>
+    public static object? ClickOwner { get; set; }
+    private static object? s_openOwner, s_closedOwner;
+    private static long s_closedAt;
+
+    /// <summary>
+    /// O painel deste widget está aberto (ou acabou de fechar pelo próprio clique)? Assim o clique no mesmo botão
+    /// fecha o painel em vez de reabrir, e o clique em outro botão abre o outro direto.
+    /// </summary>
+    public static bool PanelOpenOrJustClosed(object owner) =>
+        ReferenceEquals(s_openOwner, owner) ||
+        (ReferenceEquals(s_closedOwner, owner) && Environment.TickCount64 - s_closedAt < 400);
+
     public static Flyout ShowFlyout(UIElement content, FrameworkElement anchor, global::Windows.Foundation.Point at)
     {
         var f = new Flyout { Content = content, ShouldConstrainToRootBounds = false, Placement = PanelPlacement };
+        // Sem isto, o "light dismiss" engolia o clique no Dock: era preciso clicar fora antes de usar outro botão.
+        f.OverlayInputPassThroughElement = anchor;
+        var owner = ClickOwner;
+        ClickOwner = null;
+        f.Opened += (_, _) => s_openOwner = owner;
+        f.Closed += (_, _) =>
+        {
+            if (ReferenceEquals(s_openOwner, owner)) s_openOwner = null;
+            s_closedOwner = owner;
+            s_closedAt = Environment.TickCount64;
+        };
         PanelStyle.Apply(f, wide: true);
         OutsideClickDismiss.Attach(f);
         TakeKeyboard(f);

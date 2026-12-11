@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.12 — 10/12/2026 — Cliques diretos e ilha de sistema mais limpa
+
+- **Clique direto de um botão para outro**: com um painel aberto, o clique em outro botão do Dock era engolido pelo fechamento do painel (era preciso clicar fora antes). Agora o clique passa: fecha um painel e já abre o outro. Clicar de novo no mesmo botão fecha o painel. Vale também para o menu do botão direito.
+- **Rótulo da ilha do sistema em cima do Dock**: o rótulo tinha várias linhas e não cabia acima dos ícones. Com o Dock na horizontal, rótulos de várias linhas viram uma linha só; o da ilha do sistema ficou curto (CPU · GPU · RAM com GB).
+- **Nomes dentro dos anéis**: CPU/GPU/RAM ficavam grandes e passavam por cima do anel animado; agora o tamanho acompanha o furo do anel.
+
 ## 1.0.11 — 10/12/2026 — Ilhas, anéis do sistema e selos de agentes
 
 Ideias do [Omarchy Spaces Dock](https://github.com/baranskyi/omarchy-spaces-dock) (MIT); **nenhum código foi copiado**, tudo é implementação própria.

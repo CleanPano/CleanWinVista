@@ -5,7 +5,7 @@
 ; Gerar (Windows): makensis /DVERSION=1.0.10 installer\CleanWinVista.nsi
 Unicode true
 !ifndef VERSION
-  !define VERSION "1.0.11"
+  !define VERSION "1.0.12"
 !endif
 
 Name "CleanWinVista"
