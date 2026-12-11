@@ -25,3 +25,4 @@ docs/diag/
 _backups/
 docs/backup-*/
 update-key.private
+.mono/
