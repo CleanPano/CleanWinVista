@@ -65,8 +65,8 @@ internal sealed class SecretStore
 
     private const int CRYPTPROTECT_UI_FORBIDDEN = 0x1;
 
-    private static byte[] Protect(byte[] data) => Transform(data, protect: true);
-    private static byte[] Unprotect(byte[] data) => Transform(data, protect: false);
+    internal static byte[] Protect(byte[] data) => Transform(data, protect: true);
+    internal static byte[] Unprotect(byte[] data) => Transform(data, protect: false);
 
     private static byte[] Transform(byte[] data, bool protect)
     {

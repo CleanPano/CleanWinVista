@@ -39,8 +39,45 @@ internal sealed class CalendarFlyout
         _cursor = today;
         _view = ctx.Store.Data.CalendarView switch { "week" => View.Week, "day" => View.Day, "list" => View.List, _ => View.Month };
         _root.Children.Add(Toolbar());
+        _root.Children.Add(QuickAdd());
         _root.Children.Add(_body);
         Render();
+    }
+
+    /// <summary>
+    /// Lembrete rápido em linguagem natural ("dentista amanhã 15h", "ligar pra mãe em 20 min"):
+    /// mostra ao vivo o que entendeu; Enter cria o compromisso com lembrete na hora.
+    /// </summary>
+    private FrameworkElement QuickAdd()
+    {
+        var box = new TextBox { PlaceholderText = L.T("Quick reminder: \"dentist tomorrow 3pm\", \"call mom in 20 min\""), FontSize = 13 };
+        var said = new TextBlock { FontSize = 12, Opacity = 0.7, TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
+        ReminderParser.Result? current = null;
+        void Parse()
+        {
+            current = ReminderParser.Parse(box.Text, DateTime.Now, _view == View.Day ? _cursor : null);
+            said.Visibility = string.IsNullOrWhiteSpace(box.Text) ? Visibility.Collapsed : Visibility.Visible;
+            said.Text = current is { } r ? "↳ " + ReminderParser.Describe(r, DateTime.Now, Pt) + " · " + L.T("Enter to add")
+                                        : L.T("Say when: \"tomorrow\", \"friday 6pm\", \"in 10 min\", \"12/25\"…");
+        }
+        box.TextChanged += (_, _) => Parse();
+        box.KeyDown += (_, e) =>
+        {
+            if (e.Key != global::Windows.System.VirtualKey.Enter || current is not { } r) return;
+            e.Handled = true;
+            var ev = new CalEvent
+            {
+                Title = r.Title, Start = r.When, End = r.When.AddMinutes(r.HasTime ? 30 : 60), RemindMinutes = 0,
+            };
+            _ctx.Store.Update(d => d.Events.Add(ev));
+            box.Text = "";
+            _cursor = DateOnly.FromDateTime(r.When);
+            Render();
+        };
+        var p = new StackPanel { Spacing = 2 };
+        p.Children.Add(box);
+        p.Children.Add(said);
+        return p;
     }
 
     public static void Show(WidgetContext ctx, FrameworkElement anchor, global::Windows.Foundation.Point at, DateOnly today) =>
@@ -566,15 +603,24 @@ internal sealed class CalendarFlyout
 
     // ================================================================= lembretes (chamado pelo relógio a cada segundo)
 
-    private static DateTime s_lastReminderCheck = DateTime.Now;
+    private static DateTime? s_lastReminderCheck;
+    private static DateTime s_lastReminderSave = DateTime.MinValue;
 
     public static void CheckReminders(WidgetContext ctx, FrameworkElement anchor)
     {
         var now = DateTime.Now;
-        if ((now - s_lastReminderCheck).TotalSeconds < 20) return;
-        var since = s_lastReminderCheck;
+        // Primeira checagem: continua de onde parou (lembretes que venceram com o PC desligado aparecem agora; no máximo 7 dias).
+        s_lastReminderCheck ??= ctx.Store.Data.LastReminderCheck is { } saved && saved < now
+            ? (saved < now.AddDays(-7) ? now.AddDays(-7) : saved) : now;
+        if ((now - s_lastReminderCheck.Value).TotalSeconds < 20) return;
+        var since = s_lastReminderCheck.Value;
         s_lastReminderCheck = now;
         var due = CalendarMath.DueReminders(ctx.Store.Data.Events, since, now).ToList();
+        if (due.Count > 0 || (now - s_lastReminderSave).TotalMinutes >= 5)
+        {
+            s_lastReminderSave = now;
+            ctx.Store.Update(d => d.LastReminderCheck = now);
+        }
         if (due.Count == 0) return;
         ScreenTools.Chime();
         var p = new StackPanel { Spacing = 4, Padding = new Thickness(4), MaxWidth = 320 };

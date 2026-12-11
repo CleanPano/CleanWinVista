@@ -24,3 +24,5 @@ docs/diag/
 # Cópias locais de segurança (contêm settings.json pessoal) — nunca publicar
 _backups/
 docs/backup-*/
+update-key.private
+.mono/

@@ -8,6 +8,8 @@ using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Shapes;
 using NovaTaskbar.Core.Localization;
 using NovaTaskbar.Core.Magnification;
+using NovaTaskbar.Core.Tools;
+using NovaTaskbar.App.Services.PixelPerch;
 using NovaTaskbar.Core.Widgets;
 using NovaTaskbar.Windows.SystemInfo;
 
@@ -28,7 +30,15 @@ internal sealed class IslandWidget : WidgetView
     private readonly bool _reduceMotion;
 
     // Camadas (uma por modo; só a do modo atual fica visível).
-    private readonly Grid _clockLayer, _mediaLayer, _countLayer;
+    private readonly Grid _clockLayer, _mediaLayer, _countLayer, _osdLayer;
+    // Avisos rápidos (ideia do PixelPerch): volume, brilho, microfone, Caps Lock, Bluetooth, lembretes.
+    private readonly FontIcon _osdGlyph;
+    private readonly TextBlock _osdText;
+    private readonly Border _osdFill;
+    private readonly Grid _osdTrack;
+    private readonly double _osdBar;
+    private DateTime _osdUntil = DateTime.MinValue;
+    private readonly Func<OsdEvent, bool> _osdHandler;
     private readonly RollingText _time;
     private readonly TextBlock _date;
     private readonly Border _art;
@@ -126,9 +136,27 @@ internal sealed class IslandWidget : WidgetView
         count.Children.Add(track);
         _countLayer = Layer(count);
 
+        // ---- Aviso rápido: ícone · texto · nível
+        _osdGlyph = Glyphs.Create(Glyphs.Volume3, iconSize * 0.36);
+        _osdText = Text(F(0.27), true);
+        _osdBar = Math.Max(16, width * 0.36);
+        _osdFill = new Border { Height = Math.Max(3, iconSize * 0.08), Width = 0, CornerRadius = new CornerRadius(2), HorizontalAlignment = HorizontalAlignment.Left, Background = new SolidColorBrush(Palette.Ink) };
+        _osdTrack = new Grid { Width = _osdBar, Height = _osdFill.Height, VerticalAlignment = VerticalAlignment.Center };
+        _osdTrack.Children.Add(new Border { CornerRadius = new CornerRadius(2), Background = new SolidColorBrush(Palette.Track(Palette.Ink)) });
+        _osdTrack.Children.Add(_osdFill);
+        var osdRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = iconSize * 0.2, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        osdRow.Children.Add(_osdGlyph);
+        osdRow.Children.Add(_osdText);
+        osdRow.Children.Add(_osdTrack);
+        _osdLayer = Layer(osdRow);
+
         Root.Children.Add(_clockLayer);
         Root.Children.Add(_mediaLayer);
         Root.Children.Add(_countLayer);
+        Root.Children.Add(_osdLayer);
+        _osdHandler = TryShowOsd;
+        Root.Loaded += (_, _) => { if (!OsdPopup.Islands.Contains(_osdHandler)) OsdPopup.Islands.Add(_osdHandler); };
+        Root.Unloaded += (_, _) => OsdPopup.Islands.Remove(_osdHandler);
         Root.CenterPoint = new Vector3((float)(width / 2), (float)(iconSize / 2), 0);
         Show(IslandMode.Clock, animate: false);
     }
@@ -144,6 +172,7 @@ internal sealed class IslandWidget : WidgetView
     {
         IslandMode.Media => _mediaLayer,
         IslandMode.Focus or IslandMode.Timer => _countLayer,
+        IslandMode.Osd => _osdLayer,
         _ => _clockLayer,
     };
 
@@ -158,6 +187,7 @@ internal sealed class IslandWidget : WidgetView
             FocusTimer.State.Paused => L.F("Focus paused ({0})", FocusTimer.Format(_focus.Remaining(_now))) + "\n" + L.T("Click: resume"),
             _ => L.T("Focus done!") + "\n" + L.T("Click: dismiss"),
         },
+        IslandMode.Osd => _osdText.Text,
         IslandMode.Media => $"{_state.Title}{(string.IsNullOrEmpty(_state.Artist) ? "" : " — " + _state.Artist)}\n"
             + L.T(_state.Playing ? "Click: pause" : "Click: play") + " · " + L.T("Right-click: previous/next track"),
         _ => _now.ToString("D", L.Culture) + "\n" + L.T("Click: calendar · Right-click: quick timer"),
@@ -183,6 +213,7 @@ internal sealed class IslandWidget : WidgetView
         bool focusActive = IslandRules.CountdownActive(_focus.Current is FocusTimer.State.Running or FocusTimer.State.Paused, _focusDoneAt, d.Now);
         _state = d.Media;
         var mode = IslandRules.Pick(timerActive, focusActive, d.MediaActive);
+        if (DateTime.Now < _osdUntil) mode = IslandMode.Osd; // aviso rápido passa na frente por 1–8 s
 
         // Conteúdo de cada camada (só a visível precisa estar em dia, mas é barato manter todas).
         _time.Set(DockCalendar.Time(d.Now, _cfg.Clock24h, _cfg.ClockSeconds));
@@ -225,6 +256,28 @@ internal sealed class IslandWidget : WidgetView
         }
     }
 
+    /// <summary>Mostra um aviso rápido na ilha (true = mostrou; a ilha precisa estar na tela).</summary>
+    private bool TryShowOsd(OsdEvent e)
+    {
+        if (Root.XamlRoot is null || Root.ActualWidth <= 0) return false;
+        Glyphs.Set(_osdGlyph, OsdPopup.GlyphOf(e.Kind, e.Level));
+        _osdText.Text = e.Text;
+        _osdTrack.Visibility = e.Level is null ? Visibility.Collapsed : Visibility.Visible;
+        _osdText.MaxWidth = e.Level is null ? Width * 0.8 : Width * 0.42;
+        _osdFill.Width = Math.Clamp(e.Level ?? 0, 0, 1) * _osdBar;
+        _osdUntil = DateTime.Now + OsdRules.HoldFor(e.Kind);
+        if (_mode != IslandMode.Osd)
+        {
+            var old = _mode;
+            _mode = IslandMode.Osd;
+            Show(IslandMode.Osd, animate: !_first, from: old);
+            _pulse.Snap(0);
+            _pulse.Velocity = 4;
+            _first = false;
+        }
+        return true;
+    }
+
     private void SetProgress(double fraction) =>
         _progressFill.Width = Math.Clamp(fraction, 0, 1) * _progressWidth;
 
@@ -232,7 +285,7 @@ internal sealed class IslandWidget : WidgetView
     {
         var next = LayerOf(mode);
         var prev = from is { } f ? LayerOf(f) : null;
-        foreach (var l in new[] { _clockLayer, _mediaLayer, _countLayer })
+        foreach (var l in new[] { _clockLayer, _mediaLayer, _countLayer, _osdLayer })
             if (l != next && l != prev) l.Visibility = Visibility.Collapsed;
         next.Visibility = Visibility.Visible;
         if (!animate || _reduceMotion || prev is null || prev == next)
@@ -314,6 +367,10 @@ internal sealed class IslandWidget : WidgetView
                 break;
             case IslandMode.Media:
                 _ = _media.TogglePlayPauseAsync();
+                break;
+            case IslandMode.Osd:
+                _osdUntil = DateTime.MinValue;
+                _ctx.Refresh();
                 break;
             default:
                 CalendarFlyout.Show(_ctx, anchor, at, DateOnly.FromDateTime(_now));

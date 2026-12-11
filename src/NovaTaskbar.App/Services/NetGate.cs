@@ -47,5 +47,64 @@ internal sealed class NetGate(SettingsService settings, ILogger<NetGate> log) : 
     public Task<string?> PostJsonAsync(string url, string json, IEnumerable<KeyValuePair<string, string>>? headers = null) =>
         SendAsync(HttpMethod.Post, url, headers, new StringContent(json, System.Text.Encoding.UTF8, "application/json"));
 
-    public void Dispose() => _http.Dispose();
+    private readonly HttpClient _download = new(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5), AllowAutoRedirect = false })
+    {
+        Timeout = TimeSpan.FromMinutes(10),
+    };
+
+    /// <summary>
+    /// Baixa bytes (imagem, instalador). Segue até 4 redirecionamentos, todos HTTPS. <paramref name="widgetNetwork"/> = false
+    /// para quem tem chave própria (atualizações), sem depender de "Permitir widgets com internet".
+    /// </summary>
+    public async Task<byte[]?> GetBytesAsync(string url, long maxBytes, bool widgetNetwork = true, IEnumerable<KeyValuePair<string, string>>? headers = null)
+    {
+        if (widgetNetwork && !Allowed) return null;
+        for (int hop = 0; hop < 5; hop++)
+        {
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps || !string.IsNullOrEmpty(uri.UserInfo)) return null;
+            try
+            {
+                using var req = new HttpRequestMessage(HttpMethod.Get, uri);
+                req.Headers.UserAgent.Add(new ProductInfoHeaderValue("CleanWinVista", "1.0"));
+                foreach (var (k, v) in headers ?? []) req.Headers.TryAddWithoutValidation(k, v);
+                using var res = await _download.SendAsync(req, HttpCompletionOption.ResponseHeadersRead);
+                log.LogInformation("Rede: {Host} → {Status}", uri.Host, (int)res.StatusCode);
+                if ((int)res.StatusCode is >= 300 and < 400 && res.Headers.Location is { } loc)
+                {
+                    url = (loc.IsAbsoluteUri ? loc : new Uri(uri, loc)).ToString();
+                    continue;
+                }
+                if (!res.IsSuccessStatusCode || res.Content.Headers.ContentLength > maxBytes) return null;
+                await using var stream = await res.Content.ReadAsStreamAsync();
+                using var ms = new MemoryStream();
+                var buffer = new byte[81920];
+                int n;
+                while ((n = await stream.ReadAsync(buffer)) > 0)
+                {
+                    if (ms.Length + n > maxBytes) return null;
+                    ms.Write(buffer, 0, n);
+                }
+                return ms.ToArray();
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException or IOException)
+            {
+                log.LogInformation("Rede: {Host} falhou ({Error})", uri.Host, ex.GetType().Name);
+                return null;
+            }
+        }
+        return null;
+    }
+
+    /// <summary>GET de texto sem depender de "Permitir widgets com internet" (atualizações, que têm opção própria).</summary>
+    public async Task<string?> GetOwnStringAsync(string url, IEnumerable<KeyValuePair<string, string>>? headers = null)
+    {
+        var bytes = await GetBytesAsync(url, 4 * 1024 * 1024, widgetNetwork: false, headers);
+        return bytes is null ? null : System.Text.Encoding.UTF8.GetString(bytes);
+    }
+
+    public void Dispose()
+    {
+        _http.Dispose();
+        _download.Dispose();
+    }
 }

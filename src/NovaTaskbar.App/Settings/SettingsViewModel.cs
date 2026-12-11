@@ -463,6 +463,20 @@ public sealed partial class SettingsViewModel : ObservableObject
     public bool AiCodex { get => S.Widgets.AiCodex; set => Set(s => s.Widgets.AiCodex = value); }
     public bool AgentBadges { get => S.Widgets.AgentBadges; set => Set(s => s.Widgets.AgentBadges = value); }
 
+    // ---- ideias do PixelPerch
+    public bool Popups { get => S.Widgets.Popups; set => Set(s => s.Widgets.Popups = value); }
+    public bool HideWindowsOsd { get => S.Widgets.HideWindowsOsd; set => Set(s => s.Widgets.HideWindowsOsd = value); }
+    public bool ClipboardImages { get => S.Widgets.ClipboardImages; set => Set(s => s.Widgets.ClipboardImages = value); }
+    public bool ClipboardKeep { get => S.Widgets.ClipboardKeep; set => Set(s => s.Widgets.ClipboardKeep = value); }
+    public bool ScreenTimeOn { get => S.Widgets.ScreenTimeOn; set => Set(s => s.Widgets.ScreenTimeOn = value); }
+    public bool QuickLook { get => S.Widgets.QuickLook; set => Set(s => s.Widgets.QuickLook = value); }
+    public bool CheckUpdates { get => S.Widgets.CheckUpdates; set => Set(s => s.Widgets.CheckUpdates = value); }
+    public bool DailyWallpaper { get => S.Widgets.DailyWallpaper; set => Set(s => s.Widgets.DailyWallpaper = value); }
+    public bool IslandOnTop { get => S.Widgets.IslandOnTop; set => Set(s => s.Widgets.IslandOnTop = value); }
+    public bool NotificationBadges { get => S.Widgets.NotificationBadges; set => Set(s => s.Widgets.NotificationBadges = value); }
+    public bool ThinLine { get => S.Behavior.ThinLine; set => Set(s => s.Behavior.ThinLine = value); }
+    public bool HideWindowsTaskbar { get => S.Behavior.HideWindowsTaskbar; set => Set(s => s.Behavior.HideWindowsTaskbar = value); }
+
     /// <summary>Compacta / Normal / Espaçosa (espaçamento + preenchimento); -1 = personalizada.</summary>
     public int DensityIndex
     {

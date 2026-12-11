@@ -24,6 +24,13 @@ internal sealed class WidgetHost : IDisposable
     private readonly SystemMetrics _metrics = new();
     private readonly WidgetData _data = new();
     private readonly List<WidgetView> _views = new();
+    private readonly List<WidgetView> _dockViews = new();
+    private readonly List<WidgetView> _extra = new(); // widgets fora do Dock (Ilha no topo)
+
+    /// <summary>Widget mostrado fora do Dock (recebe os mesmos dados).</summary>
+    public void AddExtra(WidgetView v) { _extra.Add(v); SetViews(_dockViews.ToList()); }
+
+    public void RemoveExtra(WidgetView v) { _extra.Remove(v); SetViews(_dockViews.ToList()); }
     private DispatcherQueueTimer? _timer;
     private DispatcherQueue? _ui;
     private long _ticks;
@@ -201,6 +208,10 @@ internal sealed class WidgetHost : IDisposable
             WidgetKind.Brightness => new BrightnessWidget(iconSize, width, this),
             WidgetKind.Awake => new AwakeWidget(iconSize, width, this),
             WidgetKind.AiLimits => new AiLimitsWidget(iconSize, width, cfg, this),
+            WidgetKind.ScreenTime => new ScreenTimeWidget(iconSize, width),
+            WidgetKind.TaskManager => new TaskManagerWidget(iconSize, width),
+            WidgetKind.FileConvert => new FileConvertWidget(iconSize, width),
+            WidgetKind.Wallpapers => new WallpapersWidget(iconSize, width, Context),
             _ => throw new ArgumentOutOfRangeException(nameof(kind)),
         };
         return v;
@@ -209,8 +220,10 @@ internal sealed class WidgetHost : IDisposable
     /// <summary>Define as views ativas; liga/desliga o timer conforme houver widgets.</summary>
     public void SetViews(IEnumerable<WidgetView> views)
     {
+        _dockViews.Clear();
+        _dockViews.AddRange(views);
         _views.Clear();
-        _views.AddRange(views);
+        _views.AddRange(_dockViews.Concat(_extra));
         _ui ??= DispatcherQueue.GetForCurrentThread();
         if (_views.Count == 0) { _timer?.Stop(); return; }
 

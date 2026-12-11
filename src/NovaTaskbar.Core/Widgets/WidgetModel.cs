@@ -60,6 +60,16 @@ public enum WidgetKind
     Awake,
     /// <summary>Limites de assinatura do Claude e do Codex (sessão de 5 h por fora, semana por dentro).</summary>
     AiLimits,
+
+    // ---- Ideias do PixelPerch (github.com/Rover1218/PixelPerch, MIT; implementação própria)
+    /// <summary>Tempo de tela por app (hoje e 7 dias), só local.</summary>
+    ScreenTime,
+    /// <summary>Gerenciador de tarefas: apps por CPU/memória, com ✕ para encerrar.</summary>
+    TaskManager,
+    /// <summary>Converter arquivos (imagem, som, vídeo, PDF, documentos) — o novo arquivo fica ao lado do original.</summary>
+    FileConvert,
+    /// <summary>Papéis de parede por seção (Calmo, Natureza, Espaço…) e "um novo por dia".</summary>
+    Wallpapers,
 }
 
 /// <summary>Forma de exibir uma métrica (CPU/RAM/rede). Inspirado nos tipos de visualização do Stat Space; desenho próprio.</summary>
@@ -141,6 +151,28 @@ public sealed class WidgetSettings
     public AwakeMode AwakeMode { get; set; } = AwakeMode.Off;
     /// <summary>Modo que o clique direito liga (o último escolhido).</summary>
     public AwakeMode AwakeLastMode { get; set; } = AwakeMode.ScreensOn;
+
+    // ---- Ideias do PixelPerch (11/12/2026)
+    /// <summary>Avisos rápidos (volume, brilho, microfone, Caps Lock, Bluetooth, lembretes) na Ilha ou acima do Dock.</summary>
+    public bool Popups { get; set; } = true;
+    /// <summary>Esconde o aviso de volume/brilho do próprio Windows enquanto o Dock mostra o mesmo.</summary>
+    public bool HideWindowsOsd { get; set; }
+    /// <summary>Histórico da área de transferência guarda imagens também (criptografadas, até 200 MB).</summary>
+    public bool ClipboardImages { get; set; } = true;
+    /// <summary>Histórico guardado em disco (criptografado para esta conta do Windows). Desligado = só nesta sessão.</summary>
+    public bool ClipboardKeep { get; set; } = true;
+    /// <summary>Conta o tempo de tela por app (só nomes e minutos; nunca sai do PC).</summary>
+    public bool ScreenTimeOn { get; set; } = true;
+    /// <summary>Espaço sobre um arquivo no Explorador abre a prévia.</summary>
+    public bool QuickLook { get; set; } = true;
+    /// <summary>Procura versões novas no GitHub (a cada 6 h). Nada é instalado sem o clique em "Atualizar".</summary>
+    public bool CheckUpdates { get; set; } = true;
+    /// <summary>Papel de parede novo todo dia (imagem do dia do Bing).</summary>
+    public bool DailyWallpaper { get; set; }
+    /// <summary>Ilha dinâmica presa no topo da tela (estilo notch), além do Dock.</summary>
+    public bool IslandOnTop { get; set; }
+    /// <summary>Número de avisos pendentes no ícone de cada app (lido da central de notificações do Windows). Beta.</summary>
+    public bool NotificationBadges { get; set; }
 
     /// <summary>Quantos anéis o widget Stats mostra.</summary>
     [JsonIgnore]
@@ -287,12 +319,13 @@ public sealed class WidgetSettings
         WidgetKind.Calendar => 2.8,
         WidgetKind.Services => 1.9,
         WidgetKind.Island => 3.6,
+        WidgetKind.ScreenTime => 1.0,
         _ => 1,
     };
 }
 
 /// <summary>O que a ilha dinâmica está mostrando.</summary>
-public enum IslandMode { Clock, Media, Focus, Timer }
+public enum IslandMode { Clock, Media, Focus, Timer, Osd }
 
 /// <summary>Regras puras da ilha dinâmica (testáveis).</summary>
 public static class IslandRules

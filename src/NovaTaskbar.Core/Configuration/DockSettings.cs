@@ -210,6 +210,12 @@ public sealed class BehaviorSettings
     // ---- Lote F: atalhos
     /// <summary>Alt+Shift+1…0 abre/traz o 1º…10º app do Dock.</summary>
     public bool AppHotkeys { get; set; }
+
+    // ---- Ideias do PixelPerch (11/12/2026)
+    /// <summary>Escondido por janela maximizada, o Dock vira uma linha fina na borda (em tela cheia some de vez).</summary>
+    public bool ThinLine { get; set; }
+    /// <summary>O Dock substitui a barra do Windows (ela fica escondida e volta sozinha se o Dock fechar).</summary>
+    public bool HideWindowsTaskbar { get; set; }
 }
 
 public sealed class PinnedApp

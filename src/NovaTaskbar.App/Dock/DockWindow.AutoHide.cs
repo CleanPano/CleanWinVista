@@ -43,6 +43,7 @@ public sealed partial class DockWindow
     {
         if (_closing || _geo is null) return;
         var fg = _foreground.Read();
+        if (fg.IsFullscreen != _fgFullscreen) { _fgFullscreen = fg.IsFullscreen; EnsureRendering(); } // linha fina ↔ some de vez
         NativeMethods.GetCursorPos(out var pt);
         bool near = RevealGate(PointerNearDock(pt) && DockVisibilityRules.PointerMayReveal(fg, _hide.Target >= 0.5));
         IsolateTick();
@@ -80,6 +81,13 @@ public sealed partial class DockWindow
     }
 
     private bool _mouseWasDown, _wasNear;
+    private bool _fgFullscreen;
+
+    /// <summary>
+    /// Linha fina (ideia do PixelPerch): escondido por janela maximizada, o Dock não sai de vez — fica um filete da pílula
+    /// na borda, que mostra onde ele está. Em tela cheia (jogo, vídeo) some por completo.
+    /// </summary>
+    private bool ThinLineActive => NovaTaskbar.Core.Tools.ThinLineRules.ShowLine(_settings.Current.Behavior.ThinLine, _hide.Target >= 0.5, _fgFullscreen);
 
     /// <summary>
     /// Reafirma "sempre no topo": outro app (ex.: um gerenciador de janelas que reordena janelas, ou um app em
@@ -171,7 +179,9 @@ public sealed partial class DockWindow
         _hide.Step(dt);
         double f = Math.Clamp(_hide.Value, 0, 1);
         // Distância: da pílula até sair da área de trabalho (altura da pílula + margem da borda + folga).
-        double dist = (_geo.PillHeight + _settings.Current.Layout.ScreenMargin + 6) * _scale * f;
+        double full = _geo.PillHeight + _settings.Current.Layout.ScreenMargin + 6;
+        if (ThinLineActive) full = Math.Max(0, _geo.PillHeight + _settings.Current.Layout.ScreenMargin - NovaTaskbar.Core.Tools.ThinLineRules.Thickness);
+        double dist = full * _scale * f;
         int d = (int)Math.Round(dist);
         var (dx, dy) = _orient.Edge switch
         {
@@ -188,7 +198,8 @@ public sealed partial class DockWindow
                 NativeMethods.SWP_NOSIZE | NativeMethods.SWP_NOZORDER | NativeMethods.SWP_NOACTIVATE);
         }
         bool settled = _hide.IsSettled;
-        if (settled && _hide.Target >= 1 && !_windowsHidden) HideDockWindows(); // fora da tela: some de vez (sem fresta)
+        if (settled && _hide.Target >= 1 && !_windowsHidden && !ThinLineActive) HideDockWindows(); // fora da tela: some de vez (sem fresta)
+        if (ThinLineActive && _windowsHidden) ShowDockWindows(); // virou linha fina depois de sumir (saiu da tela cheia)
         return !settled;
     }
 

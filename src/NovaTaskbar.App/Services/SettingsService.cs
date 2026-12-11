@@ -80,4 +80,6 @@ internal sealed class AppPaths
     public string Root { get; }
     public string SettingsFile => Path.Combine(Root, "settings.json");
     public string LogDirectory => Path.Combine(Root, "logs");
+    /// <summary>Estado da barra do Windows antes de o Dock escondê-la (ver TaskbarGuard).</summary>
+    public string TaskbarMarker => Path.Combine(Root, "taskbar-hidden.json");
 }

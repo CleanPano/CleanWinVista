@@ -16,14 +16,24 @@ namespace NovaTaskbar.App.Widgets;
 // ============================================================================================================
 
 /// <summary>Atalhos rápidos: liga/desliga rádios, tema escuro e microfone; atalhos para configurações do Windows.</summary>
-internal sealed class QuickTogglesWidget(double iconSize, double width, WidgetContext ctx) : PanelWidget(WidgetKind.QuickToggles, iconSize, width, Glyphs.Toggles)
+internal sealed partial class QuickTogglesWidget(double iconSize, double width, WidgetContext ctx) : PanelWidget(WidgetKind.QuickToggles, iconSize, width, Glyphs.Toggles)
 {
     public override string Tooltip => L.T("Quick toggles (Wi-Fi, Bluetooth, theme, microphone)");
     public override void Update(WidgetData d) => SetAccent(ctx.Audio.MicMuted() == true ? Palette.Red : null);
 
     protected override FrameworkElement BuildPanel()
     {
-        var p = Panel(L.T("Quick toggles"), 300);
+        var outer = Panel(L.T("Quick toggles"), 320);
+        var p = new StackPanel { Spacing = 8 };
+        _pageHost = p;
+        _mainPage = MainPage;
+        outer.Children.Add(p);
+        MainPage(p);
+        return outer;
+    }
+
+    private void MainPage(StackPanel p)
+    {
         var radios = new StackPanel { Spacing = 4 };
         p.Children.Add(radios);
         _ = FillRadiosAsync(radios);
@@ -43,26 +53,43 @@ internal sealed class QuickTogglesWidget(double iconSize, double width, WidgetCo
         p.Children.Add(Row(
             Btn(L.T("Display"), () => WidgetActions.OpenWindowsUri("ms-settings:display"), ""),
             Btn(L.T("Sound"), () => WidgetActions.OpenWindowsUri("ms-settings:sound"), "")));
-        return p;
+        p.Children.Add(Row(
+            Btn(L.T("Accessibility"), () => Go(L.T("Accessibility"), AccessibilityPage), "\uE776"),
+            Btn(L.T("Project"), () => Go(L.T("Project"), ProjectPage), "\uE7F4")));
     }
 
-    private static async Task FillRadiosAsync(StackPanel host)
+    private async Task FillRadiosAsync(StackPanel host)
     {
         try
         {
             if (await Radio.RequestAccessAsync() != RadioAccessStatus.Allowed) { host.Children.Add(Hint(L.T("Windows did not allow controlling Wi-Fi/Bluetooth."))); return; }
-            foreach (var radio in await Radio.GetRadiosAsync())
+            var radios = (await Radio.GetRadiosAsync()).ToList();
+            foreach (var kind in new[] { RadioKind.WiFi, RadioKind.Bluetooth })
             {
-                if (radio.Kind is not (RadioKind.WiFi or RadioKind.Bluetooth)) continue;
-                var r = radio;
-                var sw = new ToggleSwitch { Header = r.Kind == RadioKind.WiFi ? "Wi-Fi" : "Bluetooth", IsOn = r.State == RadioState.On };
+                string name = kind == RadioKind.WiFi ? "Wi-Fi" : "Bluetooth";
+                var r = radios.FirstOrDefault(x => x.Kind == kind);
+                if (r is null) continue;
+                var sw = new ToggleSwitch { Header = name, IsOn = r.State == RadioState.On };
                 sw.Toggled += async (_, _) =>
                 {
                     var result = await r.SetStateAsync(sw.IsOn ? RadioState.On : RadioState.Off);
                     if (result != RadioAccessStatus.Allowed) sw.IsOn = r.State == RadioState.On;
                 };
-                host.Children.Add(sw);
+                // Linha: chave + "›" que abre a página (redes / aparelhos pareados).
+                var more = new Button { Content = new FontIcon { Glyph = "\uE76C", FontSize = 12 }, Padding = new Thickness(8, 6, 8, 6), VerticalAlignment = VerticalAlignment.Bottom };
+                ToolTipService.SetToolTip(more, kind == RadioKind.WiFi ? L.T("Networks") : L.T("Paired devices"));
+                more.Click += (_, _) => Go(name, kind == RadioKind.WiFi ? WifiPage : BluetoothPage);
+                var line = new Grid();
+                line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                line.Children.Add(sw);
+                Grid.SetColumn(more, 1);
+                line.Children.Add(more);
+                host.Children.Add(line);
             }
+            // Hardware que este PC não tem: aparece apagado e por último.
+            foreach (var kind in new[] { RadioKind.WiFi, RadioKind.Bluetooth }.Where(k => radios.All(x => x.Kind != k)))
+                host.Children.Add(new ToggleSwitch { Header = (kind == RadioKind.WiFi ? "Wi-Fi" : "Bluetooth") + " · " + L.T("not found on this PC"), IsEnabled = false });
         }
         catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or UnauthorizedAccessException)
         {

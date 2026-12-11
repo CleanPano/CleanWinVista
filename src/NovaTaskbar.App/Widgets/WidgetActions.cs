@@ -36,7 +36,7 @@ internal static class WidgetActions
     /// <summary>Abre um URI de app do Windows conhecido (lista fechada).</summary>
     public static void OpenWindowsUri(string uri)
     {
-        if (uri is "ms-screenclip:" or "ms-clock:" or "ms-photos:" or "outlookcal:" || uri.StartsWith("ms-settings:", StringComparison.Ordinal)) Execute(uri);
+        if (uri is "ms-screenclip:" or "ms-clock:" or "ms-photos:" or "outlookcal:" or "ms-availablenetworks:" or "ms-settings-connectabledevices:devicediscovery" || uri.StartsWith("ms-settings:", StringComparison.Ordinal)) Execute(uri);
     }
 
     public static void OpenSettings(string uri)
