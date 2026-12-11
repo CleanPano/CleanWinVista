@@ -27,12 +27,27 @@ internal sealed class StatsWidget : WidgetView
         void Add(bool on, string name)
         {
             if (!on) return;
-            var ring = new Ring(iconSize * 0.82, Math.Max(2.5, iconSize * 0.09));
-            var label = Text(F(0.2), true, 0.9);
+            double diameter = iconSize * 0.82, thickness = Math.Max(2.5, iconSize * 0.09);
+            var ring = new Ring(diameter, thickness);
+            // O nome cabe no furo do anel: fonte proporcional ao diâmetro interno (sem o mínimo de 9 px)
+            // e um Viewbox que só encolhe, para nunca encostar no arco animado.
+            double hole = diameter - 2 * thickness;
+            var label = Text(Math.Max(6, hole * 0.34), true, 0.9);
             label.Text = name;
+            var fit = new Viewbox
+            {
+                Width = hole * 0.72,
+                Height = hole * 0.5,
+                Stretch = Stretch.Uniform,
+                StretchDirection = StretchDirection.DownOnly,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                IsHitTestVisible = false,
+                Child = label,
+            };
             var g = new Grid { VerticalAlignment = VerticalAlignment.Center };
             g.Children.Add(ring.Element);
-            g.Children.Add(label);
+            g.Children.Add(fit);
             row.Children.Add(g);
             _rings.Add((name, ring));
         }
@@ -53,10 +68,10 @@ internal sealed class StatsWidget : WidgetView
         _ => null,
     };
 
+    // Uma linha curta: o detalhe (GB, núcleos, histórico) fica no painel do clique.
     public override string Tooltip =>
-        string.Join(" · ", _rings.Select(r => $"{(r.Name == "SSD" ? L.T("Disk") : r.Name)} {(Value(r.Name, _last) is { } v ? $"{v:0}%" : "—")}")) +
-        (_last.Memory is { } m ? "\n" + L.F("RAM {0:0.0} of {1:0.0} GB", (m.TotalBytes - m.AvailableBytes) / 1073741824.0, m.TotalBytes / 1073741824.0) : "") +
-        "\n" + L.T("Click: system panel · right-click: Task Manager");
+        string.Join(" · ", _rings.Select(r => $"{(r.Name == "SSD" ? L.T("Disk") : r.Name)} {(Value(r.Name, _last) is { } v ? $"{v:0}%" : "—")}" +
+            (r.Name == "RAM" && _last.Memory is { } m ? $" ({(m.TotalBytes - m.AvailableBytes) / 1073741824.0:0.0}/{m.TotalBytes / 1073741824.0:0} GB)" : "")));
 
     public override void Update(WidgetData d)
     {

@@ -113,6 +113,7 @@ public sealed partial class DockWindow : Window
     private NativeMethods.RECT _regionApplied;
     private bool _regionExpanded;
     private int _hoverIndex = -1;
+    private bool _pressClosesPanel; // o clique fecha o painel do próprio widget (não reabre)
     private Spring _tooltip = new(0, TooltipResponse, 1.0, 0.002);
     private bool _menuOpen;
     private bool _closing;
@@ -942,6 +943,10 @@ public sealed partial class DockWindow : Window
         if (valid)
         {
             string text = _items[i].Widget?.Tooltip ?? _items[i].Entry!.DisplayName;
+            // Dock horizontal: só há ~1 linha de espaço acima dos ícones. Rótulo de várias linhas
+            // (ex.: ilha de hardware) era empurrado para cima do Dock; vira uma linha só.
+            if (_orient.Edge is DockEdge.Top or DockEdge.Bottom && text.Contains('\n'))
+                text = string.Join("  ·  ", text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
             if (!ReferenceEquals(TooltipText.Tag, _items[i]) || TooltipText.Text != text)
             {
                 TooltipText.Text = text;
@@ -1179,6 +1184,7 @@ public sealed partial class DockWindow : Window
 
         _pressIndex = i;
         _pressPoint = pos;
+        _pressClosesPanel = _items[i].Widget is { } pw && WidgetActions.PanelOpenOrJustClosed(pw);
         _items[i].Pressed = _items[i].Widget?.Clickable != false; // widget decorativo não "afunda"
         _capturedPointer = e.Pointer.PointerId;
         Root.CapturePointer(e.Pointer);
@@ -1199,7 +1205,7 @@ public sealed partial class DockWindow : Window
         var pos = Canon(pt.Position);
         if (index >= 0 && index < _items.Count && HitItem(pos.X) == index && IsInsideDock(pos))
         {
-            if (_items[index].Widget is { } w) { if (w.Clickable) { WidgetActions.PanelPlacement = MenuPlacement; w.OnClickAt(pos.X - (_items[index].LastCenter - w.Width / 2), Root, PanelPoint(pt.Position)); } }
+            if (_items[index].Widget is { } w) { if (w.Clickable && !_pressClosesPanel) { WidgetActions.PanelPlacement = MenuPlacement; WidgetActions.ClickOwner = w; w.OnClickAt(pos.X - (_items[index].LastCenter - w.Width / 2), Root, PanelPoint(pt.Position)); WidgetActions.ClickOwner = null; } }
             else
             {
                 var b = _settings.Current.Behavior;
@@ -1589,6 +1595,7 @@ public sealed partial class DockWindow : Window
         menu.Closed += (_, _) => { _menuOpen = false; Leave(); };
         OutsideClickDismiss.Attach(menu);
         PanelStyle.Apply(menu);
+        menu.OverlayInputPassThroughElement = Root; // clique em outro botão do Dock funciona direto
         menu.ShowAt(Root, new FlyoutShowOptions { Position = raw, Placement = MenuPlacement });
         EnsureRendering();
         e.Handled = true;
