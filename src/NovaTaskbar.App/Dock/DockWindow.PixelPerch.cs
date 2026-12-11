@@ -2,6 +2,8 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Dispatching;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using NovaTaskbar.App.Services;
 using NovaTaskbar.App.Services.PixelPerch;
 using NovaTaskbar.App.Widgets;
@@ -152,6 +154,58 @@ public sealed partial class DockWindow
             _ = WallpapersWidget.DailyAsync(_widgets.Context);
         }
         if (_updater is not null && now - _ppStarted > TimeSpan.FromMinutes(2)) _ = _updater.TickAsync(Root);
+        _ = UpdateNotifyBadgesAsync();
+    }
+
+    private bool _readingNotifications;
+
+    /// <summary>Selos com o número de avisos pendentes de cada app (opção beta). Lê fora do UI thread.</summary>
+    private async Task UpdateNotifyBadgesAsync()
+    {
+        if (_readingNotifications) return;
+        Dictionary<string, int> counts = new();
+        if (_settings.Current.Widgets.NotificationBadges)
+        {
+            _readingNotifications = true;
+            try { counts = NovaTaskbar.Core.Tools.NotificationBadgeRules.Counts(await Task.Run(() => NotificationDb.Read())); }
+            finally { _readingNotifications = false; }
+        }
+        else if (!_items.Any(v => v.Notify != null)) return;
+        if (_closing) return;
+        foreach (var v in _items)
+        {
+            if (v.Entry is not { } e) continue;
+            var aumids = e.Windows.Select(w => w.Aumid).ToList();
+            if (NovaTaskbar.Core.Apps.AppIdentity.TryGetPackagedAumid(e.LaunchPath, out var pk)) aumids.Add(pk);
+            string? exe = e.Windows.Select(w => w.ExePath).FirstOrDefault(x => !string.IsNullOrEmpty(x))
+                          ?? (e.LaunchPath.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? e.LaunchPath : null);
+            int n = counts.Where(kv => NovaTaskbar.Core.Tools.NotificationBadgeRules.Matches(kv.Key, aumids, exe)).Sum(kv => kv.Value);
+            SetNotifyBadge(v, n);
+        }
+    }
+
+    private void SetNotifyBadge(ItemView v, int n)
+    {
+        if (n <= 0) { if (v.Notify != null) v.Notify.Visibility = Visibility.Collapsed; return; }
+        if (v.Notify is null)
+        {
+            double h = Math.Round(Math.Max(14, _p.BaseIconSize * 0.36));
+            v.Notify = new Border
+            {
+                MinWidth = h, Height = h, CornerRadius = new CornerRadius(h / 2), Padding = new Thickness(h * 0.28, 0, h * 0.28, 0),
+                HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
+                Margin = new Thickness(0, -h * 0.25, -h * 0.25, 0), IsHitTestVisible = false,
+                Background = Palette.Brush(Palette.Ink),
+                Child = new TextBlock
+                {
+                    FontSize = h * 0.62, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Palette.Brush(Palette.Background),
+                    HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+                },
+            };
+            v.Root.Children.Add(v.Notify);
+        }
+        ((TextBlock)v.Notify.Child).Text = NovaTaskbar.Core.Tools.NotificationBadgeRules.Label(n);
+        v.Notify.Visibility = Visibility.Visible;
     }
 
     /// <summary>Mensagens da janela usadas por estas ideias. true = tratada.</summary>

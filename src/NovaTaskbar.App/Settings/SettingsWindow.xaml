@@ -285,6 +285,28 @@
                     </StackPanel>
                 </Border>
 
+                <!-- Extras (ideias do PixelPerch) -->
+                <Border Style="{StaticResource Card}">
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="Extras" Style="{StaticResource Section}" />
+                        <ToggleSwitch Header="Quick pop-ups for volume, brightness, Caps Lock and Bluetooth (in the Island when it is on)" IsOn="{x:Bind ViewModel.Popups, Mode=TwoWay}" />
+                        <ToggleSwitch Header="Hide the Windows volume and brightness pop-up" IsOn="{x:Bind ViewModel.HideWindowsOsd, Mode=TwoWay}" />
+                        <ToggleSwitch Header="Clipboard history keeps pictures" IsOn="{x:Bind ViewModel.ClipboardImages, Mode=TwoWay}" />
+                        <ToggleSwitch Header="Keep clipboard history after restarting (encrypted on this PC)" IsOn="{x:Bind ViewModel.ClipboardKeep, Mode=TwoWay}" />
+                        <TextBlock Style="{StaticResource Hint}" Text="Passwords copied from password managers are never saved." />
+                        <ToggleSwitch Header="Count screen time per app (stays on this PC, 14 days)" IsOn="{x:Bind ViewModel.ScreenTimeOn, Mode=TwoWay}" />
+                        <ToggleSwitch Header="Space previews the selected file in File Explorer" IsOn="{x:Bind ViewModel.QuickLook, Mode=TwoWay}" />
+                        <ToggleSwitch Header="New wallpaper every day" IsOn="{x:Bind ViewModel.DailyWallpaper, Mode=TwoWay}" />
+                        <ToggleSwitch Header="Island at the top of the screen" IsOn="{x:Bind ViewModel.IslandOnTop, Mode=TwoWay}" />
+                        <ToggleSwitch Header="Number of pending notifications on app icons (beta)" IsOn="{x:Bind ViewModel.NotificationBadges, Mode=TwoWay}" />
+                        <TextBlock Style="{StaticResource Hint}" Text="Read from the Windows notification center on this PC. Some apps don't report there." />
+                        <ToggleSwitch Header="Check for updates (signed installers only)" IsOn="{x:Bind ViewModel.CheckUpdates, Mode=TwoWay}" />
+                        <ToggleSwitch Header="Hidden Dock leaves a thin line over maximized windows" IsOn="{x:Bind ViewModel.ThinLine, Mode=TwoWay}" />
+                        <ToggleSwitch Header="Hide the Windows taskbar while the Dock is open" IsOn="{x:Bind ViewModel.HideWindowsTaskbar, Mode=TwoWay}" />
+                        <TextBlock Style="{StaticResource Hint}" Text="It always comes back when the Dock closes, even if it crashes. The icons next to the clock stay in the Windows taskbar." />
+                    </StackPanel>
+                </Border>
+
                 <!-- Comportamento -->
                 <Border Style="{StaticResource Card}">
                     <StackPanel Spacing="2">

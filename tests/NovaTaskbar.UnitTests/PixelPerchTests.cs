@@ -250,3 +250,83 @@ public class PdfWriterTests
         Assert.StartsWith("1 0 obj", text[int.Parse(firstEntry[..10])..]);
     }
 }
+
+public class WifiParseTests
+{
+    private const string Pt = """
+        Nome da interface : Wi-Fi
+        Há 3 redes visíveis no momento.
+
+        SSID 1 : Casa
+            Tipo de rede            : Infraestrutura
+            Autenticação            : WPA2-Personal
+            Criptografia            : CCMP
+            BSSID 1                 : aa:bb:cc:dd:ee:ff
+                 Sinal              : 62%
+            BSSID 2                 : aa:bb:cc:dd:ee:00
+                 Sinal              : 88%
+
+        SSID 2 : Cafe Livre
+            Autenticação            : Aberta
+            Criptografia            : Nenhuma
+            BSSID 1                 : 11:22:33:44:55:66
+                 Sinal              : 40%
+
+        SSID 3 :
+            Autenticação            : WPA2-Personal
+            BSSID 1                 : 11:22:33:44:55:77
+                 Sinal              : 99%
+        """;
+
+    [Fact]
+    public void Networks_ParsesPortuguese_SortsBySignal_SkipsHidden()
+    {
+        var n = WifiParse.Networks(Pt);
+        Assert.Equal(2, n.Count);
+        Assert.Equal(new WifiNetwork("Casa", 88, true), n[0]);
+        Assert.Equal(new WifiNetwork("Cafe Livre", 40, false), n[1]);
+    }
+
+    [Fact]
+    public void Connected_ReadsSsidNotBssid()
+    {
+        const string s = "    Name : Wi-Fi\n    State : connected\n    SSID : Casa\n    BSSID : aa:bb\n";
+        Assert.Equal("Casa", WifiParse.Connected(s));
+        Assert.Null(WifiParse.Connected("    State : disconnected\n"));
+    }
+}
+
+public class NotificationBadgeRulesTests
+{
+    [Fact]
+    public void Counts_BadgeValueWins_ToastsCounted_ZeroDropped()
+    {
+        var rows = new[]
+        {
+            new NotificationRow("Chrome", "toast", "<toast/>"),
+            new NotificationRow("Chrome", "toast", "<toast/>"),
+            new NotificationRow("Mail_8wekyb3d8bbwe!App", "toast", "<toast/>"),
+            new NotificationRow("Mail_8wekyb3d8bbwe!App", "badge", "<badge value=\"7\"/>"),
+            new NotificationRow("Slack", "badge", "<badge value=\"0\"/>"),
+            new NotificationRow("Teams", "badge", "<badge value=\"alert\"/>"),
+        };
+        var c = NotificationBadgeRules.Counts(rows);
+        Assert.Equal(2, c["chrome"]);
+        Assert.Equal(7, c["Mail_8wekyb3d8bbwe!App"]);
+        Assert.False(c.ContainsKey("Slack"));
+        Assert.False(c.ContainsKey("Teams"));
+    }
+
+    [Theory]
+    [InlineData("Chrome", "Chrome", @"C:\x\chrome.exe", true)]
+    [InlineData("Microsoft.Office.OUTLOOK.EXE.15", null, @"C:\Office\OUTLOOK.EXE", true)]
+    [InlineData(@"{6D809377-6AF0-444B-8957-A3773F02200E}\Vendor\app.exe", null, @"C:\Program Files\Vendor\app.exe", true)]
+    [InlineData("com.squirrel.slack.slack", null, @"C:\Users\a\AppData\Local\slack\slack.exe", true)]
+    [InlineData("Microsoft.WindowsTerminal_8wekyb3d8bbwe!App", null, @"C:\x\code.exe", false)]
+    [InlineData("Notepad", null, @"C:\x\pad.exe", false)]
+    public void Matches(string handler, string? aumid, string exe, bool expected) =>
+        Assert.Equal(expected, NotificationBadgeRules.Matches(handler, [aumid], exe));
+
+    [Fact]
+    public void Label_CapsAt99() { Assert.Equal("5", NotificationBadgeRules.Label(5)); Assert.Equal("99+", NotificationBadgeRules.Label(120)); }
+}

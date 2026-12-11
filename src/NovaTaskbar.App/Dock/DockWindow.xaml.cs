@@ -64,6 +64,7 @@ public sealed partial class DockWindow : Window
         public double Slots;               // largura em vagas (widgets); ícones = 1
         public double LastCenter;          // centro no último quadro (canônico) — ancora as miniaturas
         public AgentBadgeView? Badge;      // selo de agente de IA (Claude Code) no canto do ícone
+        public Border? Notify;             // nº de avisos pendentes do app (central de notificações)
     }
 
     private const double BounceDuration = 0.7;     // s — duas quicadas amortecidas

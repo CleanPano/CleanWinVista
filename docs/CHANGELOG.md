@@ -1,5 +1,26 @@
 # Changelog
 
+## Próxima versão — Ideias do PixelPerch
+
+Ideias do [PixelPerch](https://github.com/Rover1218/PixelPerch) (MIT); **nenhum código foi copiado**, tudo é implementação própria, no visual clássico do Dock.
+
+- **Avisos rápidos**: volume, microfone, brilho, Caps Lock e fone Bluetooth conectado aparecem na Ilha (ou num aviso pequeno sobre o Dock). Opção de esconder o aviso de volume/brilho do próprio Windows.
+- **Clipboard novo**: guarda texto, imagens e arquivos; busca, fixar, apagar e arrastar um item para fora. Cópias de gerenciadores de senha nunca entram. Histórico criptografado para a sua conta (opcional manter ao reiniciar).
+- **Tempo de tela**: minutos por app hoje e nos últimos 7 dias, em primeiro e segundo plano; fica só no PC, 14 dias.
+- **Gerenciador de tarefas** (widget e dentro do painel do sistema): apps agrupados, CPU e memória, fechar com confirmação.
+- **Soltar arquivo no ícone de um app** abre o arquivo com aquele app (atalhos e programas continuam sendo fixados).
+- **Busca** mostra os 10 últimos abertos; Ctrl+Enter mostra na pasta.
+- **Lembrete digitado** no calendário: "dentista amanhã 15h", "ligar pra mãe em 20 min" (PT, EN, ES). Lembretes vencidos com o PC desligado aparecem na próxima abertura.
+- **Atalhos rápidos com páginas**: redes Wi-Fi, aparelhos Bluetooth pareados, acessibilidade e projetar/transmitir. Hardware ausente aparece apagado.
+- **Conversor de arquivos** (widget): imagens, som, vídeo, PDF ↔ imagens e documentos do Office (com Office ou LibreOffice). O original nunca é tocado.
+- **Papéis de parede**: seções (calmo, natureza, espaço…), aplica cortado na tela, opção de um novo por dia.
+- **Prévia com Espaço** no Explorador: imagem, vídeo, som, PDF, texto ou miniatura; ← → passam pelos arquivos.
+- **Atualização assinada**: avisa versão nova e só executa o instalador se a assinatura bater com a chave do app (ferramenta `tools/UpdateSigner`).
+- **Linha fina** do Dock escondido sobre janelas maximizadas.
+- **Esconder a barra do Windows** (opcional) com vigia: ela sempre volta quando o Dock fecha, mesmo se travar.
+- **Ilha no topo da tela** (opcional).
+- **Selos de notificação** (beta): número de avisos pendentes no ícone do app, lido da central de notificações do Windows.
+
 ## 1.0.12 — 10/12/2026 — Cliques diretos e ilha de sistema mais limpa
 
 - **Clique direto de um botão para outro**: com um painel aberto, o clique em outro botão do Dock era engolido pelo fechamento do painel (era preciso clicar fora antes). Agora o clique passa: fecha um painel e já abre o outro. Clicar de novo no mesmo botão fecha o painel. Vale também para o menu do botão direito.

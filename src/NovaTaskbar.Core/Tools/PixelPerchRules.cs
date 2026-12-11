@@ -412,3 +412,103 @@ public static class PdfWriter
         return ms.ToArray();
     }
 }
+
+// ------------------------------------------------------------------------------------------------ Quick Controls: Wi-Fi
+
+/// <summary>Rede Wi-Fi vista pelo "netsh wlan show networks mode=bssid" (sinal 0..100; -1 = desconhecido).</summary>
+public readonly record struct WifiNetwork(string Ssid, int Signal, bool Secured);
+
+public static class WifiParse
+{
+    private static readonly System.Text.RegularExpressions.Regex SsidLine = new(@"^\s*SSID\s+\d+\s*:\s?(.*)$");
+    private static readonly System.Text.RegularExpressions.Regex Percent = new(@":\s*(\d{1,3})\s*%");
+    private static readonly System.Text.RegularExpressions.Regex OpenAuth = new(@":\s*(Open|Aberta|Abierta|Ouvert|Offen)\s*$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    /// <summary>
+    /// Lê a saída do netsh (em qualquer idioma: só "SSID n :" e o "%" do sinal são fixos). Redes ocultas (nome vazio) saem;
+    /// repetidas ficam com o maior sinal; ordem: sinal decrescente.
+    /// </summary>
+    public static List<WifiNetwork> Networks(string output)
+    {
+        var list = new List<WifiNetwork>();
+        string? ssid = null;
+        int signal = -1;
+        bool secured = true;
+        void Flush()
+        {
+            if (!string.IsNullOrWhiteSpace(ssid)) list.Add(new WifiNetwork(ssid.Trim(), signal, secured));
+            ssid = null; signal = -1; secured = true;
+        }
+        foreach (var raw in output.Split('\n'))
+        {
+            string line = raw.TrimEnd('\r');
+            var m = SsidLine.Match(line);
+            if (m.Success) { Flush(); ssid = m.Groups[1].Value; continue; }
+            if (ssid is null) continue;
+            var p = Percent.Match(line);
+            if (p.Success && int.TryParse(p.Groups[1].Value, out int v)) signal = Math.Max(signal, Math.Min(v, 100));
+            else if (OpenAuth.IsMatch(line)) secured = false;
+        }
+        Flush();
+        return list.GroupBy(n => n.Ssid).Select(g => g.OrderByDescending(n => n.Signal).First()).OrderByDescending(n => n.Signal).ToList();
+    }
+
+    /// <summary>Nome da rede conectada no "netsh wlan show interfaces" (a linha "SSID :", não a "BSSID :").</summary>
+    public static string? Connected(string output)
+    {
+        foreach (var raw in output.Split('\n'))
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(raw.TrimEnd('\r'), @"^\s*SSID\s*:\s?(.+)$");
+            if (m.Success) return m.Groups[1].Value.Trim();
+        }
+        return null;
+    }
+}
+
+// ------------------------------------------------------------------------------------------------ selos de notificação
+
+/// <summary>Um registro da central de notificações do Windows: app (AUMID do remetente), tipo e conteúdo XML.</summary>
+public readonly record struct NotificationRow(string Handler, string Type, string Payload);
+
+public static class NotificationBadgeRules
+{
+    private static readonly System.Text.RegularExpressions.Regex BadgeValue = new(@"<badge[^>]*\svalue\s*=\s*""(\d{1,4})""", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    /// <summary>
+    /// Contagem por app: o número do selo que o próprio app publicou (tipo "badge") vale mais; sem ele, conta os avisos
+    /// (tipo "toast") ainda na central. Zero não entra.
+    /// </summary>
+    public static Dictionary<string, int> Counts(IEnumerable<NotificationRow> rows)
+    {
+        var toasts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var badges = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var r in rows)
+        {
+            if (string.IsNullOrWhiteSpace(r.Handler)) continue;
+            if (r.Type.Equals("toast", StringComparison.OrdinalIgnoreCase)) toasts[r.Handler] = toasts.GetValueOrDefault(r.Handler) + 1;
+            else if (r.Type.Equals("badge", StringComparison.OrdinalIgnoreCase) && BadgeValue.Match(r.Payload) is { Success: true } m)
+                badges[r.Handler] = int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
+        }
+        foreach (var (k, v) in badges) toasts[k] = v;
+        return toasts.Where(kv => kv.Value > 0).ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// O remetente é este app? Igual a um AUMID das janelas/do atalho; ou o AUMID termina no executável ("{pasta}\app.exe");
+    /// ou o nome do executável aparece como pedaço do AUMID ("Microsoft.Office.OUTLOOK.EXE.15" ↔ outlook.exe).
+    /// </summary>
+    public static bool Matches(string handler, IEnumerable<string?> aumids, string? exePath)
+    {
+        if (aumids.Any(a => !string.IsNullOrEmpty(a) && a.Equals(handler, StringComparison.OrdinalIgnoreCase))) return true;
+        if (string.IsNullOrEmpty(exePath)) return false;
+        // Caminhos do Windows (barra invertida) tratados à mão: a regra roda igual em qualquer sistema.
+        string file = exePath[(exePath.LastIndexOfAny(['\\', '/']) + 1)..];
+        if (handler.EndsWith("\\" + file, StringComparison.OrdinalIgnoreCase)) return true;
+        string stem = file.LastIndexOf('.') is int dot and > 0 ? file[..dot] : file;
+        if (stem.Length < 3) return false;
+        return handler.Split('.', '!', '_', '\\', ' ', '-').Any(t => t.Equals(stem, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>Texto do selo: até 99, depois "99+".</summary>
+    public static string Label(int n) => n > 99 ? "99+" : n.ToString(CultureInfo.InvariantCulture);
+}

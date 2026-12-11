@@ -171,6 +171,8 @@ public sealed class WidgetSettings
     public bool DailyWallpaper { get; set; }
     /// <summary>Ilha dinâmica presa no topo da tela (estilo notch), além do Dock.</summary>
     public bool IslandOnTop { get; set; }
+    /// <summary>Número de avisos pendentes no ícone de cada app (lido da central de notificações do Windows). Beta.</summary>
+    public bool NotificationBadges { get; set; }
 
     /// <summary>Quantos anéis o widget Stats mostra.</summary>
     [JsonIgnore]
