@@ -25,7 +25,7 @@ public static class DockIslands
     public static IslandGroup Group(WidgetKind kind) => kind switch
     {
         WidgetKind.Media or WidgetKind.Island => IslandGroup.Player,
-        WidgetKind.System or WidgetKind.Network or WidgetKind.Battery or WidgetKind.Stats or WidgetKind.Devices => IslandGroup.Stats,
+        WidgetKind.System or WidgetKind.Network or WidgetKind.Battery or WidgetKind.Stats or WidgetKind.Devices or WidgetKind.TaskManager or WidgetKind.ScreenTime => IslandGroup.Stats,
         WidgetKind.Volume or WidgetKind.Brightness or WidgetKind.Keyboard or WidgetKind.Awake or WidgetKind.Power => IslandGroup.Controls,
         WidgetKind.AiLimits => IslandGroup.Ai,
         WidgetKind.Clock or WidgetKind.AnalogClock or WidgetKind.WorldClock or WidgetKind.Weather or WidgetKind.Calendar => IslandGroup.Time,

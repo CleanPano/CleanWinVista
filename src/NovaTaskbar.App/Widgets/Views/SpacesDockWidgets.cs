@@ -146,9 +146,10 @@ internal static class SystemPanel
 
         if (PowerModes.Current() is { } mode) panel.Children.Add(PowerModePicker.Build(mode));
 
-        var tm = new HyperlinkButton { Content = L.T("Open Task Manager"), Padding = new Thickness(0) };
-        tm.Click += (_, _) => WidgetActions.Open(Path.Combine(Environment.SystemDirectory, "Taskmgr.exe"));
-        panel.Children.Add(tm);
+        // Gerenciador de tarefas (ideia do PixelPerch): abre dentro do painel, só quando pedido.
+        var tasks = new Expander { Header = L.T("Apps and processes"), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch };
+        tasks.Expanding += (_, _) => { if (tasks.Content is null) tasks.Content = TaskList.Build(() => tasks.IsExpanded); };
+        panel.Children.Add(tasks);
         return panel;
     }
 

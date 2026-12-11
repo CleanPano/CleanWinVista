@@ -33,6 +33,16 @@ internal sealed class WidgetUserData
     public string WeatherCity { get; set; } = "";
     public string CalendarUrl { get; set; } = "";
     public List<ServiceConfig> Services { get; set; } = new();
+
+    // ---- Ideias do PixelPerch (11/12/2026)
+    /// <summary>Busca: os últimos 10 apps/arquivos abertos por ela.</summary>
+    public List<NovaTaskbar.Core.Tools.RecentItem> RecentSearch { get; set; } = new();
+    /// <summary>Última checagem de lembretes: com o PC desligado na hora, o lembrete aparece na próxima abertura.</summary>
+    public DateTime? LastReminderCheck { get; set; }
+    /// <summary>Dia (yyyy-MM-dd) em que o papel de parede diário foi trocado.</summary>
+    public string DailyWallpaperDay { get; set; } = "";
+    /// <summary>Seção de papéis de parede aberta por último.</summary>
+    public string WallpaperSection { get; set; } = "calm";
 }
 
 /// <summary>Nota rápida: conteúdo em RTF (negrito, itálico…) + texto puro para prévia e busca.</summary>

@@ -17,62 +17,7 @@ namespace NovaTaskbar.App.Widgets;
 // cronômetro, timer). Funções inspiradas na lista do CoolDock; código e visual próprios.
 // ============================================================================================================
 
-/// <summary>Histórico da área de transferência (só texto, só na memória — some ao fechar o app).</summary>
-internal sealed class ClipboardWidget : PanelWidget
-{
-    private const int MaxItems = 25;
-    private static readonly List<string> History = new();
-    private static bool s_hooked;
-
-    public ClipboardWidget(double iconSize, double width) : base(WidgetKind.Clipboard, iconSize, width, Glyphs.Clipboard)
-    {
-        if (!s_hooked)
-        {
-            s_hooked = true;
-            Clipboard.ContentChanged += async (_, _) =>
-            {
-                try
-                {
-                    var view = Clipboard.GetContent();
-                    if (!view.Contains(StandardDataFormats.Text)) return;
-                    string text = (await view.GetTextAsync()).Trim();
-                    if (text.Length == 0 || text.Length > 20_000) return;
-                    History.Remove(text);
-                    History.Insert(0, text);
-                    if (History.Count > MaxItems) History.RemoveAt(History.Count - 1);
-                }
-                catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or UnauthorizedAccessException) { }
-            };
-        }
-    }
-
-    public override string Tooltip => L.F("Clipboard · {0} recent items (this session only)", History.Count);
-
-    public override void Update(WidgetData d) { }
-
-    protected override FrameworkElement BuildPanel()
-    {
-        var p = Panel(L.T("Clipboard"), 340);
-        if (History.Count == 0) p.Children.Add(Hint(L.T("Copy text (Ctrl+C) and it shows up here. Click an item to copy it again.")));
-        var list = new StackPanel { Spacing = 4 };
-        foreach (var item in History)
-        {
-            var b = new Button { HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left };
-            b.Content = new TextBlock { Text = item.Replace('\n', ' ').Replace('\r', ' '), TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 2, TextWrapping = TextWrapping.Wrap };
-            string copy = item;
-            b.Click += (_, _) =>
-            {
-                var pkg = new DataPackage();
-                pkg.SetText(copy);
-                Clipboard.SetContent(pkg);
-            };
-            list.Children.Add(b);
-        }
-        p.Children.Add(Scroll(list));
-        if (History.Count > 0) p.Children.Add(Btn(L.T("Clear history"), () => History.Clear(), ""));
-        return p;
-    }
-}
+// ClipboardWidget: ver PixelPerchWidgets.cs (histórico com imagens, fixar, busca e arrastar para fora).
 
 /// <summary>Capturas de tela: recorte do Windows e pasta de capturas.</summary>
 internal sealed class ScreenshotWidget : PanelWidget

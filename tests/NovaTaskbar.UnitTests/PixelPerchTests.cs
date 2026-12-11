@@ -231,3 +231,22 @@ public class SmallRulesTests
         Assert.False(ThinLineRules.ShowLine(true, hidden: true, fullscreen: true));
     }
 }
+
+public class PdfWriterTests
+{
+    [Fact]
+    public void Writes_a_valid_looking_pdf()
+    {
+        var jpeg = new byte[] { 0xFF, 0xD8, 0xFF, 0xD9 };
+        var pdf = PdfWriter.FromJpegs([new(jpeg, 100, 50), new(jpeg, 40, 40)]);
+        string text = System.Text.Encoding.ASCII.GetString(pdf);
+        Assert.StartsWith("%PDF-1.4", text);
+        Assert.Contains("/Count 2", text);
+        Assert.Contains("/MediaBox [0 0 75 37.5]", text);
+        Assert.EndsWith("%%EOF\n", text);
+        // a tabela xref aponta para "1 0 obj"
+        int xref = int.Parse(text[(text.LastIndexOf("startxref\n", StringComparison.Ordinal) + 10)..].Split('\n')[0]);
+        string firstEntry = text[xref..].Split('\n')[3];
+        Assert.StartsWith("1 0 obj", text[int.Parse(firstEntry[..10])..]);
+    }
+}

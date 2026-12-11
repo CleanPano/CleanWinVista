@@ -284,7 +284,7 @@ public static class ConvertRules
         ConvertFamily.Picture => ["png", "jpg", "tiff", "bmp", "pdf-all"],
         ConvertFamily.Sound => ["mp3", "m4a", "wav", "flac"],
         ConvertFamily.Video => ["mp4", "mp4-small", "m4a"],
-        ConvertFamily.Pdf => ["png", "txt", "docx"],
+        ConvertFamily.Pdf => ["png", "docx"],
         ConvertFamily.Document => ["pdf", "docx", "txt", "rtf"],
         ConvertFamily.Sheet => ["pdf", "xlsx", "csv"],
         ConvertFamily.Slides => ["pdf", "pptx", "png"],
@@ -361,4 +361,54 @@ public static class ThinLineRules
     public const double Thickness = 4;
     /// <summary>Linha só faz sentido quando o motivo de esconder é janela maximizada/encostada — em tela cheia (jogo, vídeo) o Dock some de vez.</summary>
     public static bool ShowLine(bool enabled, bool hidden, bool fullscreen) => enabled && hidden && !fullscreen;
+}
+
+// ------------------------------------------------------------------------------------------------ PDF de imagens
+
+/// <summary>
+/// Monta um PDF simples com uma imagem JPEG por página (do tamanho da imagem, a 96 dpi). O Windows não tem gravador de
+/// PDF; JPEG entra no PDF como está (filtro DCTDecode), então basta escrever a estrutura.
+/// </summary>
+public static class PdfWriter
+{
+    public readonly record struct Page(byte[] Jpeg, int Width, int Height);
+
+    public static byte[] FromJpegs(IReadOnlyList<Page> pages)
+    {
+        if (pages.Count == 0) throw new ArgumentException("Sem páginas.", nameof(pages));
+        using var ms = new MemoryStream();
+        var offsets = new List<long>();
+        void W(string s) { var b = System.Text.Encoding.ASCII.GetBytes(s); ms.Write(b, 0, b.Length); }
+        void Obj(int id) { while (offsets.Count < id) offsets.Add(0); offsets[id - 1] = ms.Position; W($"{id} 0 obj\n"); }
+
+        W("%PDF-1.4\n%âãÏÓ\n".Normalize());
+        int n = pages.Count;
+        // 1 = catálogo, 2 = árvore de páginas; por página: página, imagem, conteúdo.
+        Obj(1); W("<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
+        Obj(2);
+        W("<< /Type /Pages /Count " + n + " /Kids [");
+        for (int i = 0; i < n; i++) W($"{3 + i * 3} 0 R ");
+        W("] >>\nendobj\n");
+        for (int i = 0; i < n; i++)
+        {
+            var p = pages[i];
+            double w = p.Width * 0.75, h = p.Height * 0.75; // px a 96 dpi → pontos
+            int page = 3 + i * 3, img = page + 1, content = page + 2;
+            string ws = w.ToString("0.##", CultureInfo.InvariantCulture), hs = h.ToString("0.##", CultureInfo.InvariantCulture);
+            Obj(page);
+            W($"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {ws} {hs}] /Resources << /XObject << /Im0 {img} 0 R >> >> /Contents {content} 0 R >>\nendobj\n");
+            Obj(img);
+            W($"<< /Type /XObject /Subtype /Image /Width {p.Width} /Height {p.Height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length {p.Jpeg.Length} >>\nstream\n");
+            ms.Write(p.Jpeg, 0, p.Jpeg.Length);
+            W("\nendstream\nendobj\n");
+            string draw = $"q {ws} 0 0 {hs} 0 0 cm /Im0 Do Q";
+            Obj(content);
+            W($"<< /Length {draw.Length} >>\nstream\n{draw}\nendstream\nendobj\n");
+        }
+        long xref = ms.Position;
+        W($"xref\n0 {offsets.Count + 1}\n0000000000 65535 f \n");
+        foreach (var o in offsets) W($"{o:0000000000} 00000 n \n");
+        W($"trailer\n<< /Size {offsets.Count + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n");
+        return ms.ToArray();
+    }
 }

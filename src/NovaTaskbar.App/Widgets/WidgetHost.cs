@@ -201,6 +201,10 @@ internal sealed class WidgetHost : IDisposable
             WidgetKind.Brightness => new BrightnessWidget(iconSize, width, this),
             WidgetKind.Awake => new AwakeWidget(iconSize, width, this),
             WidgetKind.AiLimits => new AiLimitsWidget(iconSize, width, cfg, this),
+            WidgetKind.ScreenTime => new ScreenTimeWidget(iconSize, width),
+            WidgetKind.TaskManager => new TaskManagerWidget(iconSize, width),
+            WidgetKind.FileConvert => new FileConvertWidget(iconSize, width),
+            WidgetKind.Wallpapers => new WallpapersWidget(iconSize, width, Context),
             _ => throw new ArgumentOutOfRangeException(nameof(kind)),
         };
         return v;
