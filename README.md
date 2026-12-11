@@ -49,6 +49,8 @@ Real glass, smooth magnification, minimalist widgets and 20 languages. Free and 
 - **Classic minimalist look.** Widgets are monochrome and match the glass. No colors fight your wallpaper.
 - **Lightweight.** It runs alongside the Windows taskbar and doesn't modify the system. It needs no admin rights and is idle at ~0% CPU.
 
+![CleanWinVista settings: mode, screen position, glass material and color](docs/images/settings.png)
+
 ## Widgets
 
 The widgets appear on both sides of your apps, grouped into glass islands. Click a widget to open its panel and right-click it for more options. Turn widgets on or off in **Settings**.
