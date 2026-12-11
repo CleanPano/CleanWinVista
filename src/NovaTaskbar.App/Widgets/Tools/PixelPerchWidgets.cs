@@ -41,7 +41,7 @@ internal sealed class ClipboardWidget : PanelWidget
         void Fill()
         {
             list.Children.Clear();
-            var items = ClipboardRules.View(H.Items, box.Text).Take(80).ToList();
+            var items = ClipboardRules.View(H!.Items, box.Text).Take(80).ToList();
             if (items.Count == 0)
                 list.Children.Add(Hint(H.Items.Count == 0
                     ? L.T("Copy text, a picture or files (Ctrl+C) and they show up here. Click an item to copy it again, or drag it out.")

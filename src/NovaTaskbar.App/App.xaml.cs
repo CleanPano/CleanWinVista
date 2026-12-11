@@ -34,6 +34,9 @@ public partial class App : Application
         // sem abrir janela nem disputar a instância única.
         var cli = Environment.GetCommandLineArgs();
         if (cli.Length > 2 && cli[1] == "agent") Environment.Exit(NovaTaskbar.Windows.Agents.AgentCli.Run(cli));
+        // Vigia da barra do Windows: espera o Dock (PID) terminar e devolve a barra, mesmo se o Dock travar.
+        if (cli.Length > 2 && cli[1] == "--watchdog" && int.TryParse(cli[2], out int dockPid))
+            Environment.Exit(NovaTaskbar.Windows.SystemInfo.TaskbarGuard.Watch(dockPid, new AppPaths().TaskbarMarker));
         InitializeComponent();
         UnhandledException += (_, e) =>
         {

@@ -44,6 +44,8 @@
     <Content Include="Assets\CleanWinVista-64.png" CopyToOutputDirectory="PreserveNewest" />
     <!-- Traduções (texto-fonte em inglês; 19 idiomas) -->
     <Content Include="i18n\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Chave pública das atualizações assinadas (tools/UpdateSigner). Sem ela, "Instalar" abre a página da versão. -->
+    <Content Include="update-key.pub" Condition="Exists('update-key.pub')" CopyToOutputDirectory="PreserveNewest" />
     <!-- Avisos de terceiros (ícones de clima Phosphor/Favowrite, MIT) vão junto com o app. -->
     <Content Include="..\..\THIRD_PARTY_NOTICES.md" Link="THIRD_PARTY_NOTICES.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

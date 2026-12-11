@@ -189,24 +189,41 @@ internal sealed class SearchWidget(double iconSize, double width, WidgetContext 
         var p = Panel(L.T("Search"), 360);
         var box = new TextBox { PlaceholderText = L.T("App or file name…"), FontSize = 15 };
         var results = new StackPanel { Spacing = 2 };
-        s_apps ??= StartMenuApps();
+        var apps = s_apps ??= StartMenuApps();
         Action? first = null;
+        string? firstPath = null;
+        void Add(string name, string path)
+        {
+            var b = new Button { Content = name, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left };
+            ToolTipService.SetToolTip(b, path + "\n" + L.T("Ctrl+Enter: show in folder"));
+            string target = path, label = name;
+            Action launch = () =>
+            {
+                if (ctx.Launcher.Launch(target, label))
+                    ctx.Store.Update(d => RecentRules.Touch(d.RecentSearch, label, target, DateTime.Now));
+            };
+            first ??= launch;
+            firstPath ??= target;
+            b.Click += (_, _) => launch();
+            results.Children.Add(b);
+        }
         void Run()
         {
             results.Children.Clear();
             first = null;
+            firstPath = null;
             string q = box.Text.Trim();
-            if (q.Length == 0) return;
-            foreach (var (name, path) in s_apps.Where(a => a.Name.Contains(q, StringComparison.CurrentCultureIgnoreCase))
-                         .OrderBy(a => a.Name.StartsWith(q, StringComparison.CurrentCultureIgnoreCase) ? 0 : 1).ThenBy(a => a.Name).Take(8))
+            if (q.Length == 0)
             {
-                var b = new Button { Content = name, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left };
-                string target = path, label = name;
-                Action launch = () => ctx.Launcher.Launch(target, label);
-                first ??= launch;
-                b.Click += (_, _) => launch();
-                results.Children.Add(b);
+                // Caixa vazia: os últimos abertos por aqui.
+                var recent = ctx.Store.Data.RecentSearch.Where(r => File.Exists(r.Path) || Directory.Exists(r.Path)).Take(RecentRules.Max).ToList();
+                if (recent.Count > 0) results.Children.Add(new TextBlock { Text = L.T("Recent"), FontSize = 12, Opacity = 0.6, Margin = new Thickness(2, 2, 0, 2) });
+                foreach (var r in recent) Add(r.Name, r.Path);
+                return;
             }
+            foreach (var (name, path) in apps.Where(a => a.Name.Contains(q, StringComparison.CurrentCultureIgnoreCase))
+                         .OrderBy(a => a.Name.StartsWith(q, StringComparison.CurrentCultureIgnoreCase) ? 0 : 1).ThenBy(a => a.Name).Take(8))
+                Add(name, path);
             var files = new Button { HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left, Content = L.F("Search “{0}” in files (File Explorer)", q) };
             Action search = () => WidgetActions.Open("search-ms:query=" + Uri.EscapeDataString(q) + "&crumb=location:" + Uri.EscapeDataString(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)));
             first ??= search;
@@ -214,7 +231,15 @@ internal sealed class SearchWidget(double iconSize, double width, WidgetContext 
             results.Children.Add(files);
         }
         box.TextChanged += (_, _) => Run();
-        box.KeyDown += (_, e) => { if (e.Key == global::Windows.System.VirtualKey.Enter) first?.Invoke(); };
+        box.KeyDown += (_, e) =>
+        {
+            if (e.Key != global::Windows.System.VirtualKey.Enter) return;
+            bool ctrl = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(global::Windows.System.VirtualKey.Control)
+                .HasFlag(global::Windows.UI.Core.CoreVirtualKeyStates.Down);
+            if (ctrl && firstPath != null) WidgetActions.Reveal(firstPath);
+            else first?.Invoke();
+        };
+        Run();
         box.Loaded += (_, _) => box.Focus(FocusState.Programmatic);
         p.Children.Add(box);
         p.Children.Add(Scroll(results, 320));

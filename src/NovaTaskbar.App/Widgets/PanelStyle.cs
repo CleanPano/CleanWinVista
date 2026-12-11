@@ -69,6 +69,14 @@ internal static class PanelStyle
         return b;
     }
 
+    /// <summary>Janela própria (prévia rápida) com o mesmo vidro e tema dos painéis do Dock.</summary>
+    public static void ApplyToWindow(Window w, Panel root)
+    {
+        root.RequestedTheme = s_dark ? ElementTheme.Dark : ElementTheme.Light;
+        if (NewBackdrop() is { } b) { w.SystemBackdrop = b; root.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent); }
+        else root.Background = Background;
+    }
+
     /// <summary>Estilo do painel. <paramref name="wide"/>: libera a largura (o padrão limita a ~456 px).</summary>
     private static Style PresenterStyle(bool wide)
     {

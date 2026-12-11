@@ -189,6 +189,7 @@ public sealed partial class DockWindow : Window
             NativeMethods.SWP_NOMOVE | NativeMethods.SWP_NOSIZE | NativeMethods.SWP_NOACTIVATE);
         RenderFrame(0);
         UpdateRegion(false, force: true);
+        StartPixelPerch();          // avisos, clipboard, tempo de tela, prévia, barra do Windows, Ilha no topo
         _log.LogInformation("Dock exibido: {Count} itens ({Running} em execução), material {Material}, escala {Scale:0.##}",
             _items.Count(i => !i.IsSeparator), _items.Count(i => i.Entry?.IsRunning == true), _effectiveMaterial, _scale);
     }
@@ -202,6 +203,7 @@ public sealed partial class DockWindow : Window
         if (_shellHookMsg != 0) NativeMethods.DeregisterShellHookWindow(Hwnd);
         UnregisterHotkeys();
         RemoveAppBar();
+        StopPixelPerch();
         NativeMethods.RemoveWindowSubclass(Hwnd, _subclass, UIntPtr.Zero);
         _glass.Close();
         CloseIslands();
@@ -265,6 +267,7 @@ public sealed partial class DockWindow : Window
 
     private IntPtr WndProc(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam, UIntPtr id, UIntPtr data)
     {
+        if (PixelPerchMessage(msg, wParam, lParam)) return IntPtr.Zero;
         if (msg == NativeMethods.WM_HOTKEY)
         {
             int hk = wParam.ToInt32();
@@ -1433,6 +1436,17 @@ public sealed partial class DockWindow : Window
             _dropMarker.Target = 0;
             return;
         }
+        if (HitItem(at.X) is int ai and >= 0 && _items[ai].Entry is { } app && !string.IsNullOrEmpty(app.LaunchPath))
+        {
+            // Arquivo solto em cima de um app: abre com ele (atalhos/programas continuam sendo fixados).
+            e.AcceptedOperation = DataPackageOperation.Copy;
+            e.DragUIOverride.Caption = L.F("Open with {0}", app.DisplayName);
+            e.DragUIOverride.IsGlyphVisible = false;
+            _dropHover = true;
+            Hover(at);
+            _dropMarker.Target = 0;
+            return;
+        }
         e.AcceptedOperation = DataPackageOperation.Link;
         e.DragUIOverride.Caption = L.T("Pin to Dock");
         e.DragUIOverride.IsGlyphVisible = false;
@@ -1466,10 +1480,20 @@ public sealed partial class DockWindow : Window
                 shelf.AcceptDrop(items.Select(i => i.Path).Where(p => !string.IsNullOrEmpty(p)).ToList());
                 return;
             }
+            var paths = items.Select(i => i.Path).Where(p => !string.IsNullOrEmpty(p)).ToList();
+            if (hit >= 0 && _items[hit].Entry is { } app && !string.IsNullOrEmpty(app.LaunchPath)
+                && !paths.All(IsProgramFile))
+            {
+                if (_launcher.OpenWith(app.LaunchPath, paths)) Bounce(_items[hit]);
+                return;
+            }
             foreach (var item in items.Reverse()) Pin(item.Path, at);
         }
         finally { deferral.Complete(); Leave(); }
     }
+
+    private static bool IsProgramFile(string path) =>
+        Path.GetExtension(path).ToLowerInvariant() is ".exe" or ".lnk" or ".appref-ms" or ".url";
 
     /// <summary>Índice entre os fixados onde um item solto em <paramref name="windowX"/> entraria.</summary>
     private int InsertionIndex(double windowX)
