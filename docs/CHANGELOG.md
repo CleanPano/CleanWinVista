@@ -1,6 +1,6 @@
 # Changelog
 
-## Próxima versão — Ideias do PixelPerch
+## 1.0.13 — 11/12/2026 — Ideias do PixelPerch
 
 Ideias do [PixelPerch](https://github.com/Rover1218/PixelPerch) (MIT); **nenhum código foi copiado**, tudo é implementação própria, no visual clássico do Dock.
 
