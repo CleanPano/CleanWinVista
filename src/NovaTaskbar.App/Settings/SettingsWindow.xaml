@@ -307,6 +307,11 @@
                     </StackPanel>
                 </Border>
 
+                <!-- Ideias do CoolDock: capturas, monitores, perfis, cópias, diagnóstico, assistentes (montado no código: SettingsWindow.CoolDock.cs) -->
+                <Border Style="{StaticResource Card}">
+                    <StackPanel x:Name="CoolDockCard" Spacing="4" />
+                </Border>
+
                 <!-- Comportamento -->
                 <Border Style="{StaticResource Card}">
                     <StackPanel Spacing="2">

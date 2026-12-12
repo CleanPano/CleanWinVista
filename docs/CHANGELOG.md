@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.0.14 — 12/12/2026 — Ideias do CoolDock
+
+Ideias inspiradas no CoolDock (app para macOS); **nenhum código, nome, arte ou visual foi copiado**, tudo é implementação própria no visual clássico do Dock.
+
+- **Esconder o Dock de capturas**: Teams, Zoom, OBS e Print Screen não mostram o Dock nem os painéis; você continua vendo.
+- **Backup das configurações**: exportar e importar, cópia datada automática a cada 6 h (guarda 15) e restaurar com prévia do que tem na cópia.
+- **Jump Lists**: arquivos recentes no menu do app; janela anônima/InPrivate e "nova janela com o perfil" para Chrome, Edge, Brave, Vivaldi e Firefox.
+- **Pastas de apps no Dock**: criar pasta com um app, adicionar à pasta, soltar programas na pasta, cor da pasta, renomear, desagrupar. O ícone mostra os 4 primeiros apps.
+- **Perfis do Dock**: cada perfil guarda apps, pastas e widgets (ex.: Trabalho, Jogos). Troca pelo menu ou Ctrl + roda do mouse no Dock.
+- **Dock em todos os monitores** (só apps; widgets ficam no Dock principal).
+- **Exportar diagnóstico**: .zip em Downloads com logs, configurações e resumo do sistema, sem nome de usuário nem chaves. Nada é enviado.
+- **Widgets novos**: Hábitos (sequência e últimos 7 dias), Imagem ou GIF, Metrônomo (com marcar andamento), Contador, Tarefas do Todoist (concluir e adição rápida) e Home Assistant (ligar/desligar; tranca e portão pedem confirmação).
+- **Assistentes de IA (MCP)**: Claude Code, Codex e outros clientes MCP deste PC podem ler o Dock; mudanças só com "Permitir alterações". Desligado por padrão, só a sua conta do Windows conecta.
+- **Mais limites de IA** (beta): GitHub Copilot (requisições premium do mês, com token salvo criptografado) e Gemini CLI (Pro e Flash, do login local).
+
 ## 1.0.13 — 11/12/2026 — Ideias do PixelPerch
 
 Ideias do [PixelPerch](https://github.com/Rover1218/PixelPerch) (MIT); **nenhum código foi copiado**, tudo é implementação própria, no visual clássico do Dock.
