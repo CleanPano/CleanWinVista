@@ -70,6 +70,20 @@ public enum WidgetKind
     FileConvert,
     /// <summary>Papéis de parede por seção (Calmo, Natureza, Espaço…) e "um novo por dia".</summary>
     Wallpapers,
+
+    // ---- Ideias do CoolDock (cooldock.app, 12/12/2026; implementação própria)
+    /// <summary>Hábitos: marcar o dia, sequência e os últimos 7 dias.</summary>
+    Habits,
+    /// <summary>Imagem ou GIF animado escolhido pelo usuário.</summary>
+    Picture,
+    /// <summary>Metrônomo (BPM, compasso, tocar no ritmo).</summary>
+    Metronome,
+    /// <summary>Contador: clique soma, clique direito diminui.</summary>
+    Clicker,
+    /// <summary>Todoist: próxima tarefa, marcar como feita, adicionar rápido (internet).</summary>
+    Todoist,
+    /// <summary>Home Assistant: estado e liga/desliga de até 6 entidades (rede de casa ou https).</summary>
+    HomeAssistant,
 }
 
 /// <summary>Forma de exibir uma métrica (CPU/RAM/rede). Inspirado nos tipos de visualização do Stat Space; desenho próprio.</summary>
@@ -146,6 +160,10 @@ public sealed class WidgetSettings
     /// <summary>Limites de IA: lê só o login local de cada CLI e consulta o próprio provedor.</summary>
     public bool AiClaude { get; set; } = true;
     public bool AiCodex { get; set; } = true;
+    /// <summary>GitHub Copilot (token do GitHub colado pelo usuário, guardado criptografado). Beta.</summary>
+    public bool AiCopilot { get; set; }
+    /// <summary>Gemini CLI (login local em ~/.gemini). Beta.</summary>
+    public bool AiGemini { get; set; }
     /// <summary>Selos de agentes (Claude Code) no ícone do terminal.</summary>
     public bool AgentBadges { get; set; } = true;
     public AwakeMode AwakeMode { get; set; } = AwakeMode.Off;
@@ -178,7 +196,7 @@ public sealed class WidgetSettings
     [JsonIgnore]
     public int StatCount => Math.Max(1, (StatCpu ? 1 : 0) + (StatGpu ? 1 : 0) + (StatRam ? 1 : 0) + (StatDisk ? 1 : 0));
     [JsonIgnore]
-    public int AiCount => Math.Max(1, (AiClaude ? 1 : 0) + (AiCodex ? 1 : 0));
+    public int AiCount => Math.Max(1, (AiClaude ? 1 : 0) + (AiCodex ? 1 : 0) + (AiCopilot ? 1 : 0) + (AiGemini ? 1 : 0));
 
     /// <summary>
     /// Padrão de fábrica = o Dock do dono do app (22/11/2026, atualizado em 24/11/2026): ordem, ligados e estilos. Tipos fora da lista
@@ -212,7 +230,7 @@ public sealed class WidgetSettings
     }
 
     /// <summary>Widgets que dependem da internet.</summary>
-    public static bool NeedsNetwork(WidgetKind kind) => kind is WidgetKind.Weather or WidgetKind.Calendar or WidgetKind.Services;
+    public static bool NeedsNetwork(WidgetKind kind) => kind is WidgetKind.Weather or WidgetKind.Calendar or WidgetKind.Services or WidgetKind.Todoist or WidgetKind.HomeAssistant;
     /// <summary>
     /// Widgets contextuais só aparecem quando há algo a mostrar: música tocando, bateria (notebook),
     /// 2+ idiomas de teclado, periféricos com bateria.
@@ -320,6 +338,8 @@ public sealed class WidgetSettings
         WidgetKind.Services => 1.9,
         WidgetKind.Island => 3.6,
         WidgetKind.ScreenTime => 1.0,
+        WidgetKind.Picture => 1.6,
+        WidgetKind.Todoist => 2.6,
         _ => 1,
     };
 }

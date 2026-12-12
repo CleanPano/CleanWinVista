@@ -41,6 +41,7 @@ public sealed partial class SettingsWindow : Window
         // Textos do XAML estão em inglês: traduz para o idioma escolhido quando a árvore estiver pronta.
         if (Content is FrameworkElement rootEl) rootEl.Loaded += (_, _) => Localizer.Apply(rootEl);
         BuildSwatches();
+        BuildCoolDockCard();
         ApplyTheme();
         _settings.Changed += OnSettingsChanged;
         Closed += (_, _) => _settings.Changed -= OnSettingsChanged;
@@ -99,6 +100,7 @@ public sealed partial class SettingsWindow : Window
     {
         ApplyTheme();
         UpdateSwatchSelection();
+        RefreshCoolDockCard();
     }
 
     /// <summary>Tema e vidro iguais aos do Dock; muda ao vivo enquanto o usuário mexe nos controles.</summary>

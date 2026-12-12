@@ -120,7 +120,7 @@ public sealed partial class DockWindow
     /// </summary>
     private NativeMethods.RECT ApplyAppBar(DockSettings s, NativeMethods.MONITORINFO mi)
     {
-        bool want = s.Behavior.ReserveSpace && s.Behavior.Visibility == DockVisibility.AlwaysVisible && _geo != null;
+        bool want = !IsSecondary && s.Behavior.ReserveSpace && s.Behavior.Visibility == DockVisibility.AlwaysVisible && _geo != null;
         if (!want) { RemoveAppBar(); return mi.rcWork; }
 
         var data = new NativeMethods.APPBARDATA { cbSize = System.Runtime.InteropServices.Marshal.SizeOf<NativeMethods.APPBARDATA>(), hWnd = Hwnd, uCallbackMessage = AppBarCallback };

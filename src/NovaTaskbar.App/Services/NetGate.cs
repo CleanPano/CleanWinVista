@@ -13,6 +13,8 @@ internal sealed class NetGate(SettingsService settings, ILogger<NetGate> log) : 
     private readonly HttpClient _http = new(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5), AllowAutoRedirect = false })
     {
         Timeout = TimeSpan.FromSeconds(12),
+        // Teto também para respostas sem Content-Length (chunked): o buffer nunca passa disso.
+        MaxResponseContentBufferSize = 8 * 1024 * 1024,
     };
 
     public bool Allowed => settings.Current.Widgets.AllowNetwork;
@@ -34,6 +36,35 @@ internal sealed class NetGate(SettingsService settings, ILogger<NetGate> log) : 
             log.LogInformation("Rede: {Host} → {Status}", uri.Host, (int)res.StatusCode);
             if (!res.IsSuccessStatusCode) return null;
             if (res.Content.Headers.ContentLength is > 4 * 1024 * 1024) return null;
+            return await res.Content.ReadAsStringAsync();
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException)
+        {
+            log.LogInformation("Rede: {Host} falhou ({Error})", uri.Host, ex.GetType().Name);
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Home Assistant (ideia do CoolDock): mesmas regras, mas aceita http na rede de casa (IP privado, .local, .lan), porque a
+    /// maioria das instalações não tem certificado. O endereço base é validado por <see cref="NovaTaskbar.Core.Tools.HomeAssistantRules.IsAllowedBase"/>.
+    /// </summary>
+    public async Task<string?> HomeAsync(string baseUrl, string path, string token, string? jsonBody = null)
+    {
+        if (!Allowed || !NovaTaskbar.Core.Tools.HomeAssistantRules.IsAllowedBase(baseUrl, out var baseUri) || baseUri is null || !path.StartsWith("/api/", StringComparison.Ordinal)) return null;
+        var uri = new Uri(baseUri, path);
+        if (uri.Host != baseUri.Host || uri.Scheme != baseUri.Scheme || uri.Port != baseUri.Port) return null;
+        try
+        {
+            using var req = new HttpRequestMessage(jsonBody is null ? HttpMethod.Get : HttpMethod.Post, uri)
+            {
+                Content = jsonBody is null ? null : new StringContent(jsonBody, System.Text.Encoding.UTF8, "application/json"),
+            };
+            req.Headers.UserAgent.Add(new ProductInfoHeaderValue("CleanWinVista", "1.0"));
+            req.Headers.TryAddWithoutValidation("Authorization", "Bearer " + token);
+            using var res = await _http.SendAsync(req);
+            log.LogInformation("Rede: {Host} → {Status}", uri.Host, (int)res.StatusCode);
+            if (!res.IsSuccessStatusCode || res.Content.Headers.ContentLength is > 1024 * 1024) return null;
             return await res.Content.ReadAsStringAsync();
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException)
