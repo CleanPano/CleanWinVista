@@ -212,6 +212,12 @@ internal sealed class WidgetHost : IDisposable
             WidgetKind.TaskManager => new TaskManagerWidget(iconSize, width),
             WidgetKind.FileConvert => new FileConvertWidget(iconSize, width),
             WidgetKind.Wallpapers => new WallpapersWidget(iconSize, width, Context),
+            WidgetKind.Habits => new HabitsWidget(iconSize, width, Context),
+            WidgetKind.Picture => new PictureWidget(iconSize, width, Context),
+            WidgetKind.Metronome => new MetronomeWidget(iconSize, width, Context),
+            WidgetKind.Clicker => new ClickerWidget(iconSize, width, Context),
+            WidgetKind.Todoist => new TodoistWidget(iconSize, width, Context),
+            WidgetKind.HomeAssistant => new HomeAssistantWidget(iconSize, width, Context),
             _ => throw new ArgumentOutOfRangeException(nameof(kind)),
         };
         return v;
@@ -370,6 +376,8 @@ internal sealed class WidgetHost : IDisposable
             var list = new List<ProviderUsage>();
             if (cfg.AiClaude) list.Add(await ReadClaudeAsync());
             if (cfg.AiCodex) list.Add(await ReadCodexAsync());
+            if (cfg.AiCopilot) list.Add(await ReadCopilotAsync());
+            if (cfg.AiGemini) list.Add(await ReadGeminiAsync());
             _data.Ai = list;
             Push();
         }
@@ -399,6 +407,31 @@ internal sealed class WidgetHost : IDisposable
             new("Accept", "application/json"),
         ]);
         return body is null ? ProviderUsage.Fail(AiProvider.Claude, "Could not read the limits (open Claude Code to renew the sign-in)") : AiUsageParser.ParseClaude(body);
+    }
+
+    /// <summary>GitHub Copilot: token pessoal colado nas configurações (guardado com DPAPI).</summary>
+    private async Task<ProviderUsage> ReadCopilotAsync()
+    {
+        if (!Context.Net.Allowed) return ProviderUsage.Fail(AiProvider.Copilot, "Internet widgets are off");
+        var token = Context.Secrets.Get("ai:copilot");
+        if (string.IsNullOrWhiteSpace(token)) return ProviderUsage.Fail(AiProvider.Copilot, "Paste a GitHub token in settings");
+        var headers = new List<KeyValuePair<string, string>> { new("Authorization", "token " + token.Trim()), new("Accept", "application/json"), new("User-Agent", "CleanWinVista") };
+        var body = await Context.Net.GetStringAsync(AiUsageParser.CopilotUsageUrl, headers);
+        return body is null ? ProviderUsage.Fail(AiProvider.Copilot, "Could not read the limits (check the token)") : AiUsageParser.ParseCopilot(body);
+    }
+
+    /// <summary>Gemini CLI: usa o login local (~/.gemini/oauth_creds.json), só leitura, sem renovar o token.</summary>
+    private async Task<ProviderUsage> ReadGeminiAsync()
+    {
+        if (!Context.Net.Allowed) return ProviderUsage.Fail(AiProvider.Gemini, "Internet widgets are off");
+        var json = await ReadSmallFileAsync(Path.Combine(Home("GEMINI_HOME", ".gemini"), "oauth_creds.json"));
+        var token = json is null ? null : AiUsageParser.GeminiToken(json, DateTimeOffset.UtcNow);
+        if (token is null) return ProviderUsage.Fail(AiProvider.Gemini, "Sign in to the Gemini CLI (run gemini)");
+        var headers = new List<KeyValuePair<string, string>> { new("Authorization", "Bearer " + token) };
+        var load = await Context.Net.PostJsonAsync(AiUsageParser.GeminiLoadUrl, AiUsageParser.GeminiLoadBody, headers);
+        var project = load is null ? null : AiUsageParser.GeminiProject(load);
+        var body = await Context.Net.PostJsonAsync(AiUsageParser.GeminiQuotaUrl, AiUsageParser.GeminiQuotaBody(project), headers);
+        return body is null ? ProviderUsage.Fail(AiProvider.Gemini, "Could not read the limits (open the Gemini CLI to renew the sign-in)") : AiUsageParser.ParseGemini(body);
     }
 
     private async Task<ProviderUsage> ReadCodexAsync()

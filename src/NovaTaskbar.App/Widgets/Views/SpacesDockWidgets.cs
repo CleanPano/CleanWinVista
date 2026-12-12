@@ -339,11 +339,19 @@ internal sealed class AiLimitsWidget : WidgetView
         }
         Add(cfg.AiClaude, AiProvider.Claude, "C");
         Add(cfg.AiCodex, AiProvider.Codex, "X");
+        Add(cfg.AiCopilot, AiProvider.Copilot, "G");
+        Add(cfg.AiGemini, AiProvider.Gemini, "P");
         if (_rings.Count == 0) Add(true, AiProvider.Claude, "C");
         Root.Children.Add(row);
     }
 
-    private static string ProviderName(AiProvider p) => p == AiProvider.Claude ? "Claude" : "Codex";
+    private static string ProviderName(AiProvider p) => p switch
+    {
+        AiProvider.Claude => "Claude",
+        AiProvider.Codex => "Codex",
+        AiProvider.Copilot => "Copilot",
+        _ => "Gemini",
+    };
 
     private static string Describe(ProviderUsage u)
     {
@@ -352,7 +360,12 @@ internal sealed class AiLimitsWidget : WidgetView
         string Part(string name, UsageWindow? w) => w is { } x
             ? $"{name} {x.Percent:0}%" + (x.ResetsAt is not null ? " (" + L.F("resets in {0}", AiUsageParser.Until(x.ResetsAt, now)) + ")" : "")
             : "";
-        return ProviderName(u.Provider) + " — " + string.Join(" · ", new[] { Part(L.T("5-hour session"), u.Session), Part(L.T("week"), u.Week) }.Where(s => s.Length > 0));
+        return ProviderName(u.Provider) + " — " + string.Join(" · ", (u.Provider switch
+        {
+            AiProvider.Copilot => new[] { Part(L.T("premium requests (month)"), u.Session), Part(L.T("chat"), u.Week) },
+            AiProvider.Gemini => new[] { Part("Pro", u.Session), Part("Flash", u.Week) },
+            _ => new[] { Part(L.T("5-hour session"), u.Session), Part(L.T("week"), u.Week) },
+        }).Where(s => s.Length > 0));
     }
 
     public override string Tooltip => (_usage.Count == 0 ? L.T("AI limits: loading…") : string.Join("\n", _usage.Select(Describe)))
@@ -385,7 +398,7 @@ internal sealed class AiLimitsWidget : WidgetView
         panel.Children.Add(SystemPanel.Header(L.T("AI limits")));
         foreach (var u in _usage) panel.Children.Add(SystemPanel.Line(Describe(u)));
         if (_usage.Count == 0) panel.Children.Add(SystemPanel.Line(L.T("Loading…")));
-        var hint = SystemPanel.Line(L.T("Outer ring: 5-hour session. Inner ring: week. Reads only the sign-in saved by Claude Code / Codex CLI on this PC."));
+        var hint = SystemPanel.Line(L.T("Outer ring: 5-hour session (Copilot: premium requests, Gemini: Pro). Inner ring: week (Copilot: chat, Gemini: Flash). Reads only the sign-ins saved on this PC."));
         hint.Opacity = 0.6;
         hint.FontSize = 11.5;
         panel.Children.Add(hint);

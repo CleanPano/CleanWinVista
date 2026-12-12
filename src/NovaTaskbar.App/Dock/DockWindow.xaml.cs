@@ -140,8 +140,9 @@ public sealed partial class DockWindow : Window
     private double _lastAppWheel = -1; // rodinha sobre apps: um passo por vez (touchpads mandam rajadas)
 
     internal DockWindow(SettingsService settings, IconService icons, AppLauncher launcher, WindowTracker tracker,
-        AppInfoProvider info, WidgetHost widgets, ILogger<DockWindow> log, Action openSettings, Action exit)
+        AppInfoProvider info, WidgetHost widgets, ILogger<DockWindow> log, Action openSettings, Action exit, int secondaryMonitor = -1)
     {
+        _secondaryIndex = secondaryMonitor;
         _settings = settings;
         _icons = icons;
         _launcher = launcher;
@@ -155,8 +156,11 @@ public sealed partial class DockWindow : Window
 
         InitializeComponent();
         Hwnd = WindowNative.GetWindowHandle(this);
-        WidgetActions.HostWindow = Hwnd;
-        WidgetActions.Icons = icons;
+        if (!IsSecondary)
+        {
+            WidgetActions.HostWindow = Hwnd;
+            WidgetActions.Icons = icons;
+        }
         SystemBackdrop = new TransparentBackdrop();
         ConfigureChrome();
         _glass = new GlassWindow();
@@ -165,10 +169,13 @@ public sealed partial class DockWindow : Window
 
         _settings.Changed += (_, _) => ApplySettings();
         _tracker.Changed += (_, _) => { SyncItems(animate: true); TouchForegroundApp(); };
-        _widgets.NeedsFrame += (_, _) => EnsureRendering();
-        _widgets.ContextChanged += (_, _) => SyncItems(animate: true); // música começou/parou
-        _widgets.Context.Windows = () => _tracker.Windows.Where(w => w.IsVisible && !w.IsCloaked && w.Owner == 0 && w.Title.Length > 0).ToList();
-        _widgets.Context.Activate = w => WindowActions.Activate(w.Handle);
+        if (!IsSecondary) // cópias nos outros monitores: só apps (os widgets ficam no Dock principal)
+        {
+            _widgets.NeedsFrame += (_, _) => EnsureRendering();
+            _widgets.ContextChanged += (_, _) => SyncItems(animate: true); // música começou/parou
+            _widgets.Context.Windows = () => _tracker.Windows.Where(w => w.IsVisible && !w.IsCloaked && w.Owner == 0 && w.Title.Length > 0).ToList();
+            _widgets.Context.Activate = w => WindowActions.Activate(w.Handle);
+        }
         Root.PointerWheelChanged += OnPointerWheel;
         ThemeHelper.SystemThemeChanged += (_, _) => DispatcherQueue.TryEnqueue(() =>
         {
@@ -181,8 +188,12 @@ public sealed partial class DockWindow : Window
     public void Start()
     {
         ApplySettings();
-        _tracker.Start();           // primeira enumeração dispara SyncItems
-        StartAgents();              // selos de agentes de IA (pipe local, só o usuário atual)
+        if (IsSecondary) SyncItems(animate: false); // o rastreador já está rodando (Dock principal)
+        else
+        {
+            _tracker.Start();       // primeira enumeração dispara SyncItems
+            StartAgents();          // selos de agentes de IA (pipe local, só o usuário atual)
+        }
         SnapAll();
         if (_effectiveMaterial != GlassMaterial.Tint) _glass.ShowGlass();
         NativeMethods.ShowNoActivate(Hwnd);
@@ -190,7 +201,8 @@ public sealed partial class DockWindow : Window
             NativeMethods.SWP_NOMOVE | NativeMethods.SWP_NOSIZE | NativeMethods.SWP_NOACTIVATE);
         RenderFrame(0);
         UpdateRegion(false, force: true);
-        StartPixelPerch();          // avisos, clipboard, tempo de tela, prévia, barra do Windows, Ilha no topo
+        if (!IsSecondary) StartPixelPerch(); // avisos, clipboard, tempo de tela, prévia, barra do Windows, Ilha no topo
+        StartCoolDock();            // esconder de capturas, assistente (MCP)
         _log.LogInformation("Dock exibido: {Count} itens ({Running} em execução), material {Material}, escala {Scale:0.##}",
             _items.Count(i => !i.IsSeparator), _items.Count(i => i.Entry?.IsRunning == true), _effectiveMaterial, _scale);
     }
@@ -200,11 +212,12 @@ public sealed partial class DockWindow : Window
         if (_closing) return;
         _closing = true;
         UnhookRendering();
-        _tracker.Dispose();
+        StopCoolDock();
+        if (!IsSecondary) _tracker.Dispose();
         if (_shellHookMsg != 0) NativeMethods.DeregisterShellHookWindow(Hwnd);
         UnregisterHotkeys();
         RemoveAppBar();
-        StopPixelPerch();
+        if (!IsSecondary) StopPixelPerch();
         NativeMethods.RemoveWindowSubclass(Hwnd, _subclass, UIntPtr.Zero);
         _glass.Close();
         CloseIslands();
@@ -302,6 +315,8 @@ public sealed partial class DockWindow : Window
                 // Sem área não-cliente: o OverlappedPresenter recoloca WS_DLGFRAME (moldura de 3 px) que cortava a base do Dock.
                 return IntPtr.Zero;
             case NativeMethods.WM_DISPLAYCHANGE:
+                DispatcherQueue.TryEnqueue(() => { ApplySettings(); if (!IsSecondary) DisplayChanged?.Invoke(); });
+                break;
             case NativeMethods.WM_DPICHANGED:
                 DispatcherQueue.TryEnqueue(ApplySettings);
                 break;
@@ -333,13 +348,14 @@ public sealed partial class DockWindow : Window
         ApplyMaterial(s);
         ApplyTooltipStyle();
         // Depois de _p: a 1ª checagem de contexto decide quais widgets contextuais existem (sem disparar SyncItems reentrante).
-        _widgets.EnableContext(s.Mode == DockMode.Extended && !IsVertical(s.Layout.Edge));
+        if (!IsSecondary) _widgets.EnableContext(s.Mode == DockMode.Extended && !IsVertical(s.Layout.Edge));
         SyncItems(animate: false);   // pins podem ter mudado (adicionar/remover/reordenar)
         EnsureLayout(force: true);
         RenderFrame(0);
         UpdateRegion(_anim.IsHovering || _dragging, force: true);
         ApplyVisibilityMode(s);
-        ApplyHotkeys(s);
+        if (!IsSecondary) ApplyHotkeys(s);
+        ApplyCoolDock(s);
     }
 
     /// <summary>Dimensiona a janela para a capacidade atual de itens (só quando muda — não por quadro).</summary>
@@ -356,9 +372,9 @@ public sealed partial class DockWindow : Window
         _geo = new DockGeometry(_p, count + 2, s.Layout.Padding, vertical ? DockGeometry.SideTooltipSpace : DockGeometry.TooltipSpace);
         _orient = new DockOrientation(s.Layout.Edge, _geo.WindowWidth, _geo.WindowHeight);
 
-        var monitor = PickMonitor(s.Behavior.MonitorIndex);
+        var monitor = IsSecondary ? PickMonitor(_secondaryIndex) : PickMonitor(s.Behavior.MonitorIndex);
         _monitor = monitor;
-        WidgetHost.DockMonitor = monitor; // brilho do monitor onde o Dock está
+        if (!IsSecondary) WidgetHost.DockMonitor = monitor; // brilho do monitor onde o Dock está
         var mi = new NativeMethods.MONITORINFO { cbSize = System.Runtime.InteropServices.Marshal.SizeOf<NativeMethods.MONITORINFO>() };
         NativeMethods.GetMonitorInfo(monitor, ref mi);
         _work = mi.rcWork;
@@ -481,7 +497,7 @@ public sealed partial class DockWindow : Window
             _log.LogDebug("Diag: {Syncs} sincronizações e {Frames} quadros em {Sec:0}s", _syncCount, _frameCount, _syncClock.Elapsed.TotalSeconds);
         }
         var s = _settings.Current;
-        var pins = s.PinnedApps.Select(p => (p, _info.Resolve(p))).ToList();
+        var pins = s.PinnedApps.Select(p => (p, p.IsFolder ? new PinIdentity(null, null) : _info.Resolve(p))).ToList();
         var result = DockItemsBuilder.Build(pins, FilterWindows(_tracker.Windows), _tracker.Foreground,
             s.Behavior.ShowRunningApps, _runningOrder, _info.Present);
         _runningOrder = result.RunningOrder;
@@ -494,7 +510,7 @@ public sealed partial class DockWindow : Window
             desired.Add((result.Entries[i].Key, result.Entries[i], null));
         }
         // Modo Estendido: widgets dos dois lados (ilhas do Spaces Dock). A chave inclui o tamanho → recria ao mudar.
-        AddWidgetItems(s, desired);
+        if (!IsSecondary) AddWidgetItems(s, desired);
 
         animate &= !_reduceMotion;
         var byKey = _items.ToDictionary(v => v.Key);
@@ -535,7 +551,7 @@ public sealed partial class DockWindow : Window
         foreach (var v in _items) UpdateIndicatorTargets(v, s, animate);
         PurgeRemoved();
         UpdateBadges();
-        _widgets.SetViews(_items.Where(v => v.Widget != null && !v.Removing).Select(v => v.Widget!));
+        if (!IsSecondary) _widgets.SetViews(_items.Where(v => v.Widget != null && !v.Removing).Select(v => v.Widget!));
         EnsureCapacity();
         if (_geo != null) { EnsureLayout(); EnsureRendering(); }
     }
@@ -707,7 +723,7 @@ public sealed partial class DockWindow : Window
     private void LoadIconIfNeeded(ItemView v)
     {
         if (v.Entry is null || _geo is null) return;
-        string path = v.Entry.IconPath;
+        string path = v.Entry.Pin?.Folder is { } folder ? DockFolders.IconSignature(folder) : v.Entry.IconPath;
         int px = GlyphPx;
         string key = $"{path}|{px}"; // muda com o caminho, o tamanho do ícone ou o DPI
         if (v.IconPath == key) return;
@@ -717,7 +733,7 @@ public sealed partial class DockWindow : Window
 
     private async Task LoadIconAsync(ItemView v, string path, int px, string key)
     {
-        var pixels = await _icons.GetPixelsAsync(path, px);
+        var pixels = v.Entry?.Pin?.Folder is { } folder ? await FolderIconAsync(folder, px) : await _icons.GetPixelsAsync(path, px);
         if (_closing || v.IconPath != key) return;
         var source = IconService.ToImageSource(pixels);
         if (source is null) { if (v.Fallback != null) v.Fallback.Visibility = Visibility.Visible; }
@@ -1178,7 +1194,7 @@ public sealed partial class DockWindow : Window
         if (i < 0 || !IsInsideDock(pos)) return;
         if (pt.Properties.IsMiddleButtonPressed)
         {
-            if (_items[i].Entry != null)
+            if (_items[i].Entry != null && _items[i].Entry!.Pin?.IsFolder != true)
             {
                 var b = _settings.Current.Behavior;
                 Activate(_items[i], IsShift(e) ? b.ShiftMiddleClickAction : b.MiddleClickAction);
@@ -1210,6 +1226,7 @@ public sealed partial class DockWindow : Window
         if (index >= 0 && index < _items.Count && HitItem(pos.X) == index && IsInsideDock(pos))
         {
             if (_items[index].Widget is { } w) { if (w.Clickable && !_pressClosesPanel) { WidgetActions.PanelPlacement = MenuPlacement; WidgetActions.ClickOwner = w; w.OnClickAt(pos.X - (_items[index].LastCenter - w.Width / 2), Root, PanelPoint(pt.Position)); WidgetActions.ClickOwner = null; } }
+            else if (_items[index].Entry?.Pin?.Folder is { } folder) OpenFolder(folder, PanelPoint(pt.Position));
             else
             {
                 var b = _settings.Current.Behavior;
@@ -1228,6 +1245,11 @@ public sealed partial class DockWindow : Window
     private void Activate(ItemView v, AppClickAction configured)
     {
         var entry = v.Entry!;
+        if (entry.Pin?.Folder is { } folder) // atalho de teclado ou ação configurada numa pasta: abre a grade
+        {
+            OpenFolder(folder, new global::Windows.Foundation.Point(_lastPillWindow.X + _lastPillWindow.Width / 2, _lastPillWindow.Y));
+            return;
+        }
         Execute(v, ClickPolicy.Resolve(configured, entry, _tracker.Foreground, _settings.Current.Behavior.MinimizeIfActive));
     }
 
@@ -1482,6 +1504,16 @@ public sealed partial class DockWindow : Window
                 return;
             }
             var paths = items.Select(i => i.Path).Where(p => !string.IsNullOrEmpty(p)).ToList();
+            if (hit >= 0 && _items[hit].Entry?.Pin?.Folder is { } dropFolder && paths.Count > 0 && paths.All(IsProgramFile))
+            {
+                string fid = dropFolder.Id;
+                _settings.Update(st =>
+                {
+                    foreach (var p in paths.Where(p => SettingsValidator.IsAcceptablePath(p, out _)))
+                        DockFolders.Add(st, fid, new PinnedApp { Path = p, DisplayName = AppInfoProvider.FriendlyName(p) });
+                });
+                return;
+            }
             if (hit >= 0 && _items[hit].Entry is { } app && !string.IsNullOrEmpty(app.LaunchPath)
                 && !paths.All(IsProgramFile))
             {
@@ -1515,6 +1547,15 @@ public sealed partial class DockWindow : Window
         var pt = e.GetCurrentPoint(Root);
         var pos = Canon(pt.Position);
         int i = IsInsideDock(pos) ? HitItem(pos.X) : -1;
+        if (IsInsideDock(pos) && (e.KeyModifiers & global::Windows.System.VirtualKeyModifiers.Control) != 0)
+        {
+            e.Handled = true;
+            double t = _clock.Elapsed.TotalSeconds;
+            if (t - _lastAppWheel < 0.35) return;
+            _lastAppWheel = t;
+            CycleProfile(pt.Properties.MouseWheelDelta > 0 ? -1 : 1);
+            return;
+        }
         if (i >= 0 && _items[i].Widget is { } w)
         {
             w.OnWheel(pt.Properties.MouseWheelDelta);
@@ -1573,10 +1614,16 @@ public sealed partial class DockWindow : Window
             })));
             menu.Items.Add(new MenuFlyoutSeparator());
         }
+        else if (index >= 0 && _items[index].Entry?.Pin?.Folder is { } folderPin)
+        {
+            AddFolderMenuItems(menu, folderPin);
+            menu.Items.Add(new MenuFlyoutSeparator());
+        }
         else if (index >= 0)
         {
             var v = _items[index];
             var entry = v.Entry!;
+            AddJumpListItems(menu, entry);
             if (!entry.IsRunning) menu.Items.Add(Item(L.T("Open"), "", () => Activate(v, AppClickAction.Smart)));
             else
             {
@@ -1604,12 +1651,14 @@ public sealed partial class DockWindow : Window
                     () => { foreach (var h in handles) WindowActions.Close(h); }));
             }
             menu.Items.Add(new MenuFlyoutSeparator());
+            AddToFolderMenu(menu, entry);
             if (entry.IsPinned) menu.Items.Add(Item(L.T("Remove from Dock"), "", () => Unpin(entry.Pin!)));
             else if (SettingsValidator.IsAcceptablePath(entry.LaunchPath, out _))
                 menu.Items.Add(Item(L.T("Pin to Dock"), "", () => Pin(entry.LaunchPath, int.MaxValue, entry.DisplayName)));
             menu.Items.Add(new MenuFlyoutSeparator());
         }
         menu.Items.Add(PositionMenu());
+        menu.Items.Add(ProfilesMenu());
         menu.Items.Add(Item(L.T("Add app…"), "", () => _ = PickAndPinAsync()));
         menu.Items.Add(Item(L.T("Settings…"), "", _openSettings));
         menu.Items.Add(new MenuFlyoutSeparator());

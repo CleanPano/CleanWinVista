@@ -216,6 +216,42 @@ public sealed class BehaviorSettings
     public bool ThinLine { get; set; }
     /// <summary>O Dock substitui a barra do Windows (ela fica escondida e volta sozinha se o Dock fechar).</summary>
     public bool HideWindowsTaskbar { get; set; }
+
+    // ---- Ideias do CoolDock (12/12/2026; implementação própria)
+    /// <summary>O Dock e seus vidros não aparecem em capturas, gravações e compartilhamento de tela (Teams, Zoom, OBS, Print).</summary>
+    public bool HideFromCapture { get; set; }
+    /// <summary>Uma cópia do Dock (só apps) em cada um dos outros monitores.</summary>
+    public bool AllMonitors { get; set; }
+}
+
+/// <summary>Pasta de apps no Dock: um ícone que abre uma grade com vários apps (ideia do CoolDock; implementação própria).</summary>
+public sealed class AppFolder
+{
+    public const int MaxApps = 24;
+    public const int MaxFolders = 16;
+    public string Id { get; set; } = Guid.NewGuid().ToString("N")[..10];
+    public string Name { get; set; } = "";
+    /// <summary>Cor da pasta #RRGGBB. Vazio = vidro neutro (padrão minimalista).</summary>
+    public string Color { get; set; } = "";
+    public List<PinnedApp> Apps { get; set; } = new();
+}
+
+/// <summary>Perfil do Dock: apps fixados (com pastas) e widgets guardados com um nome.</summary>
+public sealed class DockProfile
+{
+    public const int MaxProfiles = 12;
+    public string Name { get; set; } = "";
+    public List<PinnedApp> PinnedApps { get; set; } = new();
+    public WidgetSettings? Widgets { get; set; }
+}
+
+/// <summary>Acesso de assistentes de IA (Claude, Codex…) ao Dock pelo protocolo MCP, só neste PC e só desta conta.</summary>
+public sealed class AssistantSettings
+{
+    /// <summary>Liga o canal local do MCP (desligado por padrão).</summary>
+    public bool Enabled { get; set; }
+    /// <summary>false = o assistente só lê. true = pode fixar apps, ligar widgets, trocar perfil e mudar a aparência.</summary>
+    public bool AllowChanges { get; set; }
 }
 
 public sealed class PinnedApp
@@ -225,6 +261,11 @@ public sealed class PinnedApp
     public string DisplayName { get; set; } = "";
     /// <summary>Caminho de .exe, .lnk, pasta ou shell:AppsFolder\&lt;AUMID&gt; (app empacotado). Nunca contém argumentos.</summary>
     public string Path { get; set; } = "";
+    /// <summary>Não nulo = este item é uma pasta de apps (Path fica vazio).</summary>
+    public AppFolder? Folder { get; set; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IsFolder => Folder is not null;
 }
 
 public sealed class DockSettings
@@ -246,6 +287,12 @@ public sealed class DockSettings
 
     /// <summary>Verdadeiro depois que os widgets das ideias do Spaces Dock foram ligados uma vez (10/12/2026).</summary>
     public bool SpacesDockSeeded { get; set; }
+
+    /// <summary>Perfis guardados (o ativo também fica aqui, com a cópia do momento em que se trocou de perfil).</summary>
+    public List<DockProfile> Profiles { get; set; } = new();
+    /// <summary>Nome do perfil em uso. Vazio = ainda não há perfis.</summary>
+    public string ActiveProfile { get; set; } = "";
+    public AssistantSettings Assistant { get; set; } = new();
 
     public MagnificationParameters ToMagnificationParameters() => new(
         BaseIconSize: Layout.IconSize,

@@ -43,6 +43,19 @@ internal sealed class WidgetUserData
     public string DailyWallpaperDay { get; set; } = "";
     /// <summary>Seção de papéis de parede aberta por último.</summary>
     public string WallpaperSection { get; set; } = "calm";
+
+    // ---- Ideias do CoolDock (12/12/2026)
+    public List<NovaTaskbar.Core.Tools.Habit> Habits { get; set; } = new();
+    /// <summary>Imagem/GIF do widget Imagem (caminho local escolhido pelo usuário).</summary>
+    public string PicturePath { get; set; } = "";
+    public int MetronomeBpm { get; set; } = 100;
+    public int MetronomeBeats { get; set; } = 4;
+    public int ClickerCount { get; set; }
+    public int ClickerStep { get; set; } = 1;
+    public string TodoistFilter { get; set; } = NovaTaskbar.Core.Tools.TodoistRules.DefaultFilter;
+    /// <summary>Home Assistant: endereço (https, ou http só na rede de casa) e entidades mostradas. O token fica no SecretStore.</summary>
+    public string HaUrl { get; set; } = "";
+    public List<string> HaEntities { get; set; } = new();
 }
 
 /// <summary>Nota rápida: conteúdo em RTF (negrito, itálico…) + texto puro para prévia e busca.</summary>

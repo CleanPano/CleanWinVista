@@ -58,7 +58,7 @@ public sealed partial class PinnedAppItem : ObservableObject
     public PinnedAppItem(PinnedApp app) { App = app; }
     public PinnedApp App { get; }
     public string Name => App.DisplayName;
-    public string Path => App.Path;
+    public string Path => App.Folder is { } f ? NovaTaskbar.Core.Localization.L.F("Folder · {0} apps", f.Apps.Count) : App.Path;
 }
 
 /// <summary>
@@ -81,6 +81,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     }
 
     public ObservableCollection<PinnedAppItem> PinnedApps { get; } = new();
+    /// <summary>Serviços do app (cartão "Perfis, cópias e assistentes" das Configurações).</summary>
+    internal IServiceProvider? Services { get; set; }
     public ObservableCollection<WidgetItem> Widgets { get; } = new();
     public IReadOnlyList<string> Swatches { get; }
 

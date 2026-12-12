@@ -24,6 +24,8 @@ public partial class App : Application
     private ServiceProvider? _services;
     private ILogger<App>? _log;
     private DockWindow? _dock;
+    /// <summary>Cópias do Dock nos outros monitores (opção "Dock em todos os monitores").</summary>
+    private readonly List<DockWindow> _extraDocks = new();
     private SettingsWindow? _settingsWindow;
     private DispatcherQueue? _ui;
     private bool _exiting;
@@ -34,6 +36,8 @@ public partial class App : Application
         // sem abrir janela nem disputar a instância única.
         var cli = Environment.GetCommandLineArgs();
         if (cli.Length > 2 && cli[1] == "agent") Environment.Exit(NovaTaskbar.Windows.Agents.AgentCli.Run(cli));
+        // Assistente de IA (MCP): "NovaTaskbar.exe --mcp" é iniciado pelo Claude Code/Codex e só repassa as linhas ao Dock aberto.
+        if (cli.Length > 1 && cli[1] == "--mcp") Environment.Exit(NovaTaskbar.Windows.SystemInfo.McpRelay.Run());
         // Vigia da barra do Windows: espera o Dock (PID) terminar e devolve a barra, mesmo se o Dock travar.
         if (cli.Length > 2 && cli[1] == "--watchdog" && int.TryParse(cli[2], out int dockPid))
             Environment.Exit(NovaTaskbar.Windows.SystemInfo.TaskbarGuard.Watch(dockPid, new AppPaths().TaskbarMarker));
@@ -139,6 +143,9 @@ public partial class App : Application
             OpenSettings,
             Shutdown);
         _dock.Start();
+        _dock.DisplayChanged += SyncExtraDocks;
+        settings.Changed += (_, _) => SyncExtraDocks();
+        SyncExtraDocks();
 
         // 7. Serviço opcional: sinal de "abrir configurações" vindo de uma segunda instância.
         _showSettingsEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowSettingsEventName);
@@ -153,6 +160,42 @@ public partial class App : Application
 
         if (Environment.GetCommandLineArgs().Contains("--settings")) OpenSettings();
         else if (!_services!.GetRequiredService<SettingsService>().Current.Behavior.StartupAsked) AskStartupOnFirstRun();
+    }
+
+    private string _extraSig = "";
+
+    /// <summary>Uma cópia do Dock (só apps) em cada monitor além do monitor do Dock principal.</summary>
+    private void SyncExtraDocks()
+    {
+        if (_exiting || _services is null || _dock is null) return;
+        var settings = _services.GetRequiredService<SettingsService>();
+        var monitors = NovaTaskbar.Windows.Interop.NativeMethods.MonitorsLeftToRight();
+        var wanted = settings.Current.Behavior.AllMonitors
+            ? Enumerable.Range(0, monitors.Count).Where(i => monitors[i] != _dock.MonitorHandle).ToList()
+            : new List<int>();
+        string sig = string.Join(",", wanted) + "|" + monitors.Count;
+        if (sig == _extraSig) return;
+        _extraSig = sig;
+        foreach (var d in _extraDocks) d.Shutdown();
+        _extraDocks.Clear();
+        foreach (int index in wanted)
+        {
+            try
+            {
+                var extra = new DockWindow(settings,
+                    _services.GetRequiredService<IconService>(),
+                    _services.GetRequiredService<AppLauncher>(),
+                    _services.GetRequiredService<WindowTracker>(),
+                    _services.GetRequiredService<AppInfoProvider>(),
+                    _services.GetRequiredService<NovaTaskbar.App.Widgets.WidgetHost>(),
+                    _services.GetRequiredService<ILogger<DockWindow>>(),
+                    OpenSettings, Shutdown, secondaryMonitor: index);
+                extra.Start();
+                _extraDocks.Add(extra);
+            }
+            catch (Exception ex) { _log?.LogError(ex, "Não foi possível abrir o Dock no monitor {Index}", index); }
+        }
+        if (wanted.Count > 0) _log?.LogInformation("Dock em todos os monitores: {Count} cópia(s)", wanted.Count);
     }
 
     /// <summary>1º uso: abre as Configurações e pergunta se o app deve iniciar com o Windows.</summary>
@@ -196,6 +239,7 @@ public partial class App : Application
         }
         var settings = _services.GetRequiredService<SettingsService>();
         var vm = new SettingsViewModel(settings, _dock.PickAndPinAsync);
+        vm.Services = _services;
         _settingsWindow = new SettingsWindow(vm, settings);
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         _settingsWindow.BringToFront();
@@ -219,6 +263,8 @@ public partial class App : Application
         {
             _services?.GetService<SettingsService>()?.SaveNow();
             _settingsWindow?.Close();
+            foreach (var d in _extraDocks) d.Shutdown();
+            _extraDocks.Clear();
             _dock?.Shutdown();
             _showSettingsEvent?.Set();
         }

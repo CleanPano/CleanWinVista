@@ -86,15 +86,64 @@ public static class SettingsValidator
         m.HoverSmoothingMs = (int)Clamp(m.HoverSmoothingMs, 0, 500, 70, "hoverSmoothingMs", issues);
         if (!Enum.IsDefined(m.Easing)) { issues.Add("easing inválido → EaseOutCubic"); m.Easing = Magnification.EasingCurve.EaseOutCubic; }
 
-        // Apps fixados: só caminhos locais absolutos, sem argumentos, sem duplicados, quantidade limitada.
+        // Apps fixados: só caminhos locais absolutos, sem argumentos, sem duplicados, quantidade limitada. Pastas de apps
+        // (ideia do CoolDock) passam pelas mesmas regras em cada app de dentro.
+        s.PinnedApps = SanitizePins(s.PinnedApps, issues, allowFolders: true);
+
+        // Perfis: nomes únicos e curtos, cada um com seus apps validados.
+        s.Profiles ??= new List<DockProfile>();
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var profiles = new List<DockProfile>();
+        foreach (var p in s.Profiles)
+        {
+            if (p is null) continue;
+            p.Name = CleanName(p.Name, 40);
+            if (p.Name.Length == 0 || !names.Add(p.Name)) { issues.Add("perfil sem nome ou repetido removido"); continue; }
+            if (profiles.Count >= DockProfile.MaxProfiles) { issues.Add("limite de perfis atingido"); break; }
+            p.PinnedApps = SanitizePins(p.PinnedApps ?? new(), issues, allowFolders: true);
+            if (p.Widgets != null) issues.AddRange(p.Widgets.Sanitize());
+            profiles.Add(p);
+        }
+        s.Profiles = profiles;
+        s.ActiveProfile = CleanName(s.ActiveProfile, 40);
+        if (s.ActiveProfile.Length > 0 && !names.Contains(s.ActiveProfile)) { issues.Add("perfil ativo inexistente"); s.ActiveProfile = profiles.FirstOrDefault()?.Name ?? ""; }
+        s.Assistant ??= new AssistantSettings();
+
+        if (s.SchemaVersion != DockSettings.CurrentSchemaVersion) s.SchemaVersion = DockSettings.CurrentSchemaVersion;
+        return issues;
+    }
+
+    /// <summary>Limpa uma lista de apps fixados. Pastas: nome, cor e apps de dentro (sem pastas dentro de pastas).</summary>
+    public static List<PinnedApp> SanitizePins(List<PinnedApp>? pins, List<string> issues, bool allowFolders)
+    {
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var clean = new List<PinnedApp>();
-        foreach (var app in s.PinnedApps)
+        int folders = 0;
+        foreach (var app in pins ?? new List<PinnedApp>())
         {
             if (app is null) continue;
+            if (app.Folder is { } f)
+            {
+                if (!allowFolders || ++folders > AppFolder.MaxFolders) { issues.Add("pasta removida"); continue; }
+                f.Id = string.IsNullOrWhiteSpace(f.Id) || f.Id.Length > 32 || !f.Id.All(char.IsAsciiLetterOrDigit) ? Guid.NewGuid().ToString("N")[..10] : f.Id;
+                f.Name = CleanName(f.Name, 40);
+                if (f.Name.Length == 0) f.Name = "Folder";
+                f.Color ??= "";
+                if (f.Color.Length > 0 && !TryParseHexColor(f.Color, out _, out _, out _)) { issues.Add("cor de pasta inválida"); f.Color = ""; }
+                var inner = SanitizePins(f.Apps, issues, allowFolders: false);
+                if (inner.Count > AppFolder.MaxApps) { issues.Add("pasta cheia: apps a mais removidos"); inner = inner.Take(AppFolder.MaxApps).ToList(); }
+                f.Apps = inner;
+                app.Path = "";
+                app.Id = "folder:" + f.Id;
+                app.DisplayName = f.Name;
+                if (!seen.Add(app.Id)) { issues.Add("pasta duplicada removida"); continue; }
+                if (clean.Count >= MaxPinnedApps) { issues.Add("limite de apps fixados atingido"); break; }
+                clean.Add(app);
+                continue;
+            }
             if (!IsAcceptablePath(app.Path, out string reason))
             {
-                issues.Add($"app removido ({reason}): '{Trim(app.Path)}'");
+                issues.Add($"app removido ({reason}): '{Trim(app.Path ?? "")}'");
                 continue;
             }
             string id = MakeId(app.Path);
@@ -109,10 +158,15 @@ public static class SettingsValidator
             if (clean.Count >= MaxPinnedApps) { issues.Add("limite de apps fixados atingido"); break; }
             clean.Add(app);
         }
-        s.PinnedApps = clean;
+        return clean;
+    }
 
-        if (s.SchemaVersion != DockSettings.CurrentSchemaVersion) s.SchemaVersion = DockSettings.CurrentSchemaVersion;
-        return issues;
+    /// <summary>Nome digitado pelo usuário: sem controles nem quebras, aparado e limitado.</summary>
+    public static string CleanName(string? name, int max)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return "";
+        var t = new string(name.Where(c => !char.IsControl(c)).ToArray()).Trim();
+        return t.Length > max ? t[..max].Trim() : t;
     }
 
     public static string MakeId(string path) => path.Trim().TrimEnd('\\', '/').ToLowerInvariant();

@@ -41,6 +41,23 @@ internal sealed class SettingsService : IDisposable
         ScheduleSave();
     }
 
+    /// <summary>Arquivo, cópias com data, exportar/importar.</summary>
+    public SettingsStore Store => _store;
+
+    /// <summary>
+    /// Troca a configuração inteira (importar ou restaurar uma cópia). Antes guarda uma cópia com data da atual, para dar
+    /// para voltar atrás. A nova já vem validada por <see cref="SettingsStore.TryParse"/>.
+    /// </summary>
+    public void Replace(DockSettings next)
+    {
+        _store.SaveDatedBackup(Current, force: true);
+        Current = next;
+        foreach (var issue in SettingsValidator.Sanitize(Current)) _log.LogInformation("Ajuste: {Issue}", issue);
+        Changed?.Invoke(this, EventArgs.Empty);
+        SaveNow();
+        _log.LogInformation("Configuração substituída (importar/restaurar)");
+    }
+
     public void SaveNow()
     {
         _saveTimer?.Stop();
